@@ -434,7 +434,7 @@ export function makeLayers(S, opt = {}) {
   //   벽은 평면의 둘레(plan.js unionRects의 고리) 변마다 1장이다. 앞의 함수는 고치지 않았다.
   //   loops: 둘레 고리들(mm, 돌리기 전의 카드 좌표 [x, z], 안쪽이 왼쪽인 방향), H 벽 높이. q.rot 돌린 각(도, plan.js rotPt와 같은 방향), q.pivot [x, z] 돌리는 중심,
   //   q.y 밑변 높이(기본 0.65), q.fly·q.rest: fbox와 같다
-  //   벽 두께는 둘레 안쪽으로 쌓는다(이웃 건물에 1mm까지 다가설 수 있게). 볼록한 모서리에서는 z축과 나란한 벽을 두께만큼 줄여 두 벽이 겹치지 않게 한다. 색종이는 벽의 바깥쪽(back)에 붙인다
+  //   벽 두께는 둘레 안쪽으로 쌓는다(이웃 건물에 0.7mm까지 다가설 수 있게). 볼록한 모서리에서는 z축과 나란한 벽을 두께만큼 줄여 두 벽이 겹치지 않게 한다. 색종이는 벽의 바깥쪽(back)에 붙인다
   //   돌려주는 것: walls[{ face, L, x0, x1 }](face는 add에 주는 면 이름 'w0'…, x0～x1은 벽 종이의 길이 방향 범위), add(면, 이름, 점, 색, { ply, back, noCut }) — 면은 'top' 또는 벽 이름,
   //     attach('top', 조각, 놓인 행렬), place, pose({ t, sink, peel }), liftTop, sink, peel, pieces(), faces()(흰 종이들), M0(top의 놓인 행렬), name, H
   //   좌표: 벽은 그 변의 시작점에서 끝점 쪽이 +x, 밑변이 y 0. 윗면은 [x, −z](돌리기 전의 카드 좌표)

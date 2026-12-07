@@ -236,7 +236,7 @@ export function cut(def) {
   const near0 = (g, x, z, h) => (g.plan ? ringsDist(g.plan.world, x, z) < h : x > g.x0 - h && x < g.x1 + h && z > g.zN - h && z < g.zS + h);
   const boxes = G.filter((g) => g.box), papers = G.filter((g) => !g.box);
   for (const p of papers) if (p.roof !== 'flat' && p.roof !== 'hall2') fail(`건물 ${p.id}: 지붕(${p.roof})을 얹는 앞모습 종이는 엔진에 아직 없습니다. 엔진에 더한 뒤에 씁니다`);
-  // 평면 상자의 칼집: 벽 바깥 둘레에서 0.3mm 밖까지 뚫고, 벽 두께(0.6mm) + 0.3mm 안쪽의 카드(터)는 따로 남긴다. 안뜰이 있으면 안뜰의 카드도 남긴다
+  // 평면 상자의 칼집: 부분 네모를 0.3mm 키워 합친 영역을 뚫고, 그 안의 카드(섬)는 부분 네모를 2mm 줄이고 벽이 선 둘레에서 0.9mm 넘게 떨어진 네모로 따로 남긴다. 안뜰이 있으면 안뜰의 카드도 남긴다
   //   (둘레를 꺾어 옮기지 않고 네모를 키우고 줄여 합친다. 좁은 틈이 있는 둘레에서도 구멍이 꼬이지 않는다)
   const planSlots = (g) => { const W = (R) => R.map((p) => rotPt(p, g.plan.deg, g.plan.piv)), out = unionRects(g.plan.parts.map((r) => ({ x0: r.x0 - 0.3, x1: r.x1 + 0.3, z0: r.z0 - 0.3, z1: r.z1 + 0.3 })));
     const holes = out.filter((R) => pArea(R) > 0).map((R) => ({ pts: W(R) })), isles = [];
@@ -294,9 +294,11 @@ export function cut(def) {
       for (let u = x0; u <= x1 + 1e-6; u += 0.5) { const lx = wl.a[0] + ux * u + nv[0] * 0.4, lz = wl.a[1] + uz * u + nv[1] * 0.4, p = rotPt([lx, lz], P.deg, P.piv); ok.push([u, !own(lx, lz) && !G.some((o) => o !== g && !swap(g, o) && near0(o, p[0], p[1], 1.4))]); }
       let best = null, s0 = null; for (let i = 0; i <= ok.length; i++) { if (i < ok.length && ok[i][1]) { if (s0 === null) s0 = ok[i][0]; continue; } if (s0 !== null) { const e = ok[i - 1][0]; if (!best || e - s0 > best[1] - best[0]) best = [s0, e]; s0 = null; } }
       if (!best) return null; if (ok.every((q) => q[1])) best = [x0, x1]; return best[1] - best[0] >= 3 ? best : null; };
+    const planCount = { walls: 0, bareWalls: 0, flatStrips: 0, roofed: 0, roofedNoSlope: 0 };
     for (const g of G) { const top = g.roof === 'flat';
       if (g.box && g.plan) { const P = g.plan, Hw = top ? g.H : g.H * Q.roofWall, B = (Bx[g.k] = LY.pbox(g.k, P.loops, Hw, { rot: P.deg, pivot: P.piv }));
-        for (const wl of B.walls) { const run = wallRun(g, wl); if (!run) continue; const Wd = run[1] - run[0], nc = Math.max(1, Math.round(Wd / K / Q.bay)), add = (nm, pts, c, ply) => B.add(wl.face, nm, pts, c, { ply, back: true });
+        let slopes = 0; if (!top) planCount.roofed++;
+        for (const wl of B.walls) { planCount.walls++; const run = wallRun(g, wl); if (!run) { planCount.bareWalls++; continue; } const Wd = run[1] - run[0], nc = Math.max(1, Math.round(Wd / K / Q.bay)), add = (nm, pts, c, ply) => B.add(wl.face, nm, pts, c, { ply, back: true });
           if (top) face(add, g.kind, run[0], Wd, Hw, g.rows, nc, g.C); else hallFace(add, run[0], Wd, Hw, g.C); }
         // 윗면의 색종이: 둘레를 1.2mm 안으로 옮긴 고리. 안뜰 고리는 그 색종이의 구멍이 된다
         if (top) { const IL = offsetLoops(P.loops, -1.2), uv = (R, ccw) => { const U = R.map(([x, z]) => [x, -z]); return (pArea(U) > 0) === ccw ? U : U.slice().reverse(); };
@@ -310,10 +312,11 @@ export function cut(def) {
             // 용마루와 직각 방향(짧은 쪽)의 지붕 반폭이 처마를 줄인 뒤 1.2mm보다 작은 부분(맞닿은 부분 사이의 좁은 띠)은 비탈을 세우지 않고, 그 부분 윗면에 기와 색 색종이를 평평하게 붙인다
             //   (처마를 늘려 반폭을 채우면 맞닿은 부분의 비탈과 틈이 1mm 안으로 줄어 가파른 비탈의 종이와 기와 색종이가 겹쳤다)
             const [pa, pb] = wd >= dp ? ['s', 'n'] : ['e', 'w'];
-            if (halfB + (ev[pa] + ev[pb]) / 2 < 1.2) { if (wd > 1.6 && dp > 1.6) B.add('top', `rf_flat_${i}`, [[r.x0 + 0.5, -(r.z1 - 0.5)], [r.x1 - 0.5, -(r.z1 - 0.5)], [r.x1 - 0.5, -(r.z0 + 0.5)], [r.x0 + 0.5, -(r.z0 + 0.5)]], saek(20)); return; }
+            if (halfB + (ev[pa] + ev[pb]) / 2 < 1.2) { planCount.flatStrips++; if (wd > 1.6 && dp > 1.6) B.add('top', `rf_flat_${i}`, [[r.x0 + 0.5, -(r.z1 - 0.5)], [r.x1 - 0.5, -(r.z1 - 0.5)], [r.x1 - 0.5, -(r.z0 + 0.5)], [r.x0 + 0.5, -(r.z0 + 0.5)]], saek(20)); return; }
             const fb = { cx: (r.x0 + r.x1) / 2, zF: r.z1, w: r.x1 - r.x0, depth: r.z1 - r.z0, H: Hw, M0: B.M0, attach: (f, Pc, M) => B.attach('top', Pc, M) };
-            if (g.roof === 'hip') LY.fboxRoof(fb, `${g.k}_roof_${i}`, { h: g.H * (1 - Q.roofWall), eave: Q.eave, eaves: ev, bed: saek(21), tile: saek(20), rows: 3, tw: 3.6 });
-            else LY.fboxRoof2(fb, `${g.k}_roof_${i}`, { type: g.roof, h: g.H * (1 - Q.roofWall), eave: Q.eave, eaves: ev, gableIn: 1.3, noGable: { e: shared('x1'), w: shared('x0'), s: shared('z1'), n: shared('z0') }, bed: saek(21), tile: saek(20), gable: g.C.glass, rows: 3, tw: 3.6 }); }); }
+            slopes++; if (g.roof === 'hip') LY.fboxRoof(fb, `${g.k}_roof_${i}`, { h: g.H * (1 - Q.roofWall), eave: Q.eave, eaves: ev, bed: saek(21), tile: saek(20), rows: 3, tw: 3.6 });
+            else LY.fboxRoof2(fb, `${g.k}_roof_${i}`, { type: g.roof, h: g.H * (1 - Q.roofWall), eave: Q.eave, eaves: ev, gableIn: 1.3, noGable: { e: shared('x1'), w: shared('x0'), s: shared('z1'), n: shared('z0') }, bed: saek(21), tile: saek(20), gable: g.C.glass, rows: 3, tw: 3.6 }); });
+        if (!top && !slopes) planCount.roofedNoSlope++; }
       else if (g.box) { const Hw = top ? g.H : g.H * Q.roofWall, B = (Bx[g.k] = LY.fbox(g.k, g.cx, g.zS, g.w, g.d, Hw, { top: 'fly' }));
         for (const [f, x0, Wd, nc] of [['front', -g.w / 2, g.w, g.cols], ['east', 0, g.d - 1.4, Math.max(1, Math.round((g.b.zS - g.b.zN) / Q.bay))], ['west', 0, g.d - 1.4, Math.max(1, Math.round((g.b.zS - g.b.zN) / Q.bay))]]) { if (Wd < 3) continue;
           const add = (nm, pts, c, ply) => B.add(f, nm, pts, c, { ply }); if (top) face(add, g.kind, x0, Wd, Hw, g.rows, nc, g.C); else hallFace(add, x0, Wd, Hw, g.C); }
@@ -438,6 +441,7 @@ export function cut(def) {
     Object.assign(mod.notes, { 건물: G.length, 나타나는_건물: G.filter((g) => g.appears).length, 처음부터_서_있는_건물: G.filter((g) => !g.appears).length, 행각과_담장: R0.length, 접은_상자: boxes.length, 앞모습_종이: papers.length, 색종이가_붙는_시각을_정한_건물: st.colored, 붙는_조각: st.acts, 조각으로_채우는_바닥_색종이: st.fills, 붙이는_동작: { '놓였다가 눌려 붙기': count('press'), '창 조각 덧붙이기': count('windows'), '아래부터 쌓아 붙이기': count('stack') },
       평면_건물: { 수: PG.length, 돌린_건물: PG.filter((g) => g.plan.deg !== 0).length, 네모_부분이_둘_이상인_건물: PG.filter((g) => g.plan.parts.length > 1).length, 네모_부분: PG.reduce((s2, g) => s2 + g.plan.parts.length, 0),
         만든_면적이_평면_면적의_90퍼센트보다_작은_건물: PG.filter((g) => g.plan.madeArea < 0.9 * g.plan.dataArea).map((g) => `${g.id}: ${(g.plan.madeArea / g.plan.dataArea).toFixed(2)}`), 이웃과_떼느라_옮긴_변: movedN, 가장_많이_옮긴_거리_mm: +movedMax.toFixed(2),
+        벽: planCount.walls, 색종이를_붙이지_않은_벽: planCount.bareWalls, 지붕을_얹는_건물: planCount.roofed, 비탈_대신_평평한_색종이로_덮은_지붕_부분: planCount.flatStrips, 비탈이_하나도_없는_지붕_건물: planCount.roofedNoSlope,
         자료_area의_85퍼센트보다_작은_건물: PG.filter((g) => g.b.area && g.plan.madeArea / (K * K) < 0.85 * g.b.area).map((g) => `${g.id}: 만든 ${(g.plan.madeArea / (K * K)).toFixed(0)}㎡(네모로 나눈 직후 ${(g.plan.decArea / (K * K)).toFixed(0)}㎡), 평면 ${(g.plan.dataArea / (K * K)).toFixed(0)}㎡, area ${g.b.area}㎡`) },
       이름표: tags, 색을_자료에서_받지_못한_건물: plainN, 벽과_창이_같은_번호여서_창_번호를_바꾼_건물: sameN, 바닥_칸: cells + zoneN, 자료에서_빼고_그리지_않은_건물: (def.left_out || []).map((o) => `${o.id}: ${o.why}`), 자료_바닥_면적의_85퍼센트보다_작게_놓인_건물: G.filter((g) => g.b.area && (g.plan ? g.plan.madeArea / (K * K) : (g.b.x1 - g.b.x0) * (g.b.zS - g.b.zN)) < 0.85 * g.b.area).length, 길: { 길마다: roadEach, 그린_길: LD.length, 폭이_좁아_거른_길: L0.length - LD.length, 기준_폭_m: Q.roadMin, 길_띠: roadCells }, 없어지는_건물: gone.map((x) => `${x.g.id}: ${x.how}`), 색이_다_붙는_초: +A.end().toFixed(2),
       표: G.map((g) => [g.id, g.b.name || '', g.box ? '접은 상자' : '앞모습 종이', g.why, g.roof, { press: '놓였다가 눌려 붙기', windows: '창 조각 덧붙이기', stack: '아래부터 쌓아 붙이기' }[g.kind]]) });

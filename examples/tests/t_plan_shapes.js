@@ -1,4 +1,4 @@
-// t_plan_shapes.js — 시험 장면(실제 장소가 아닌 시험 값). 평면(plan)으로 받은 ㄱ자(돌리지 않음), ㄷ자(−15도), 안뜰이 있는 ㅁ자 평면은 바깥 고리만 줄 수 없어 ㄷ자 2개로 두지 않고 안뜰 고리를 가진 평면 대신 바깥 둘레로 준 ㅁ자(12도).
+// t_plan_shapes.js — 시험 장면(실제 장소가 아닌 시험 값). 평면(plan)으로 받은 ㄱ자(돌리지 않음), ㄷ자(−15도), 안뜰이 있는 ㅁ자(12도). ㅁ자는 바깥 둘레와 안뜰 둘레를 한 줄의 점으로 이어 적었다(바깥을 돈 뒤 안뜰로 들어가 돈다).
 // 바라는 결과: 겹침 0, 경고 0. ㄱ자는 네모 부분 2개, ㄷ자는 3개로 나뉘고 둘레마다 벽이 선다
 import { cut } from '/engine/cut.js';
 const rot = (pts, deg, [cx, cz]) => pts.map(([x, z]) => { const t = deg * Math.PI / 180, dx = x - cx, dz = z - cz; return [+(cx + dx * Math.cos(t) - dz * Math.sin(t)).toFixed(3), +(cz + dx * Math.sin(t) + dz * Math.cos(t)).toFixed(3)]; });

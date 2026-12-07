@@ -1,6 +1,6 @@
 // t_plan_touch.js — 시험 장면(실제 장소가 아닌 시험 값). 평면(plan)이 서로 맞닿은 건물들: 각도가 다른 평지붕 건물 4채가 담을 맞대고 한 줄로 서 있고,
 // 뒤에는 팔작지붕 ㄱ자 한옥, 맞배지붕 한옥, 우진각지붕 돌린 건물이 서로 맞닿아 있다.
-// 바라는 결과: 겹침 0, 경고 0. 맞닿은 변은 엔진이 1mm만 떼고(출력의 「이웃과 떼느라 옮긴 변」), 맞닿은 벽에는 색종이가 없다
+// 바라는 결과: 겹침 0, 경고 0. 맞닿은 변은 엔진이 0.7mm만 떼고(출력의 「이웃과 떼느라 옮긴 변」), 맞닿은 벽에는 색종이가 없다
 import { cut } from '/engine/cut.js';
 const rot = (pts, deg, [cx, cz]) => pts.map(([x, z]) => { const t = deg * Math.PI / 180, dx = x - cx, dz = z - cz; return [+(cx + dx * Math.cos(t) - dz * Math.sin(t)).toFixed(3), +(cz + dx * Math.sin(t) + dz * Math.cos(t)).toFixed(3)]; });
 const hanok = { wall: '#7a5632', wallName: '갈색', glass: '#a9805a', shop: '#a8a49c' };
