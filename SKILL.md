@@ -133,7 +133,7 @@ export default cut({ title: '컷 이름', seconds: 9, scale: 1.2,
 | `references/screen-rules.md` | 색, 빛, 화면, 이름표, 실제 건물을 옮기는 법. 자료를 받기 전에 읽는다 |
 | `references/standing-paper.md`, `references/devices.md`, `references/layout.md` | 엔진의 낮은 함수와 장치, 배치. 엔진을 고치거나 더할 때 읽는다 |
 | `examples/tests/t_cut_*.js` | 엔진을 고친 뒤 찍어 보는 시험 장면 17개. 위에서 보는 이름표, 없어지는 건물의 이름표와 지붕, 그 터에 서는 상자의 이름표, 카드 남쪽 끝의 이름표, 앞모습 종이가 눕는 곳의 상자, 통로·행각·바닥 갈래, 건물 1채, 꺾은선 길과 하양 색종이(`t_cut_roads.js`), 앞모습 종이 앞의 길과 길 위의 차(`t_cut_roads_paper.js`), 바닥이 정사각형과 거의 정사각형인 우진각 지붕(`t_cut_square_hip.js`), 잘못된 자료 5가지. 파일마다 머리 주석에 바라는 결과가 있다 |
-| `examples/tests/t_plan_*.js` | 평면(`plan`) 건물 시험 장면 4개: 돌린 건물(`t_plan_rot.js`), ㄱ자·ㄷ자·안뜰이 있는 평면(`t_plan_shapes.js`), 각도가 다른 건물이 맞닿은 줄과 기와지붕(`t_plan_touch.js`), 없어지고 서는 평면 건물(`t_plan_gone.js`). 파일마다 머리 주석에 바라는 결과가 있다 |
+| `examples/tests/t_plan_*.js` | 평면(`plan`) 건물 시험 장면 5개: 돌린 건물과 그 옆의 네모 상자(`t_plan_rot.js`), ㄱ자·ㄷ자·안뜰이 있는 평면(`t_plan_shapes.js`), 각도가 다른 건물이 맞닿은 줄과 기와지붕(`t_plan_touch.js`), 없어지고 서는 평면 건물(`t_plan_gone.js`), 앞모습 종이와 행각 옆의 평면 건물(`t_plan_near_old.js`). 파일마다 머리 주석에 바라는 결과가 있다 |
 | `examples/`의 나머지 | `cut.js`를 쓰기 전 방식의 본보기와 장치 표본. 엔진을 고칠 때 만드는 법을 본다. 새 컷의 장면 파일을 이 모양으로 쓰지 않는다 |
 | `records/version-history.md`, `records/test-log.md`, `records/body-0.16.0.md` | 판마다 바뀐 것, 찍어 확인한 것, 앞 방식의 본문. 올리지 않는다(이 컴퓨터에만 있다). 새 컷을 만들 때는 읽지 않는다 |
 | `README.md`, `requirements.txt`, `package.json`, `.gitignore` | 설치와 쓰는 법, 파이썬 설치물, three.js 판, 올리지 않는 파일 |
