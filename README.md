@@ -41,4 +41,9 @@ python scripts/shoot.py examples/cut_block.js --twice 12 --sheet 12
 python scripts/check_public.py
 ```
 
-- 저장소의 사용 조건(LICENSE)은 아직 정하지 않았다. three.js는 MIT 사용 조건이다
+- 이 폴더는 git 저장소다. 올릴 때는 git으로 올린다(`git push`). 깃허브 웹 화면에 폴더를 끌어다 놓으면 `.gitignore`가 적용되지 않아 `records/`, `local.json`, `out/`도 올라간다
+- git 없이 묶어 넘길 때는 올라갈 파일만 묶는다: `git archive -o saekjongi-motion.zip HEAD`
+
+## 사용 조건
+
+MIT(`LICENSE`). three.js도 MIT 사용 조건이다.

@@ -8,6 +8,7 @@
 // 막는 것: 종이와 색종이와 카드에 붙인 부분이 서로 뚫는 것은 pm.js의 겹침 검사가 본다. 이 파일은 조각을 만들고 놓기만 한다.
 // 못 막는 것: 층과 일어나는 차례를 잘못 주면 종이가 서로 뚫는다. 「위에 포개진 종이가 먼저 일어난다」는 장면 파일이 지켜야 한다.
 import { V, Y, frame, hinge, flat, rect, rad, THREE, FLAGS } from '/engine/pm.js';
+import { inPoly as inPoly2 } from '/engine/plan.js';
 import { RoomEnvironment } from '/three/examples/jsm/environments/RoomEnvironment.js';
 
 const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
@@ -429,6 +430,56 @@ export function makeLayers(S, opt = {}) {
     B.peel = (u) => B.pose({ peel: u });
     return B;
   };
+  // ---- 평면 상자(pbox): 평면이 네모가 아니거나(ㄱ자·ㄷ자·안뜰이 있는 평면) 돌려 놓인 건물의 접은 상자. fbox와 같은 움직임(칼집에서 올라오기·내려가기, 윗면 떼어 올리기, 붙인 색종이 떼기)을 하되
+  //   벽은 평면의 둘레(plan.js unionRects의 고리) 변마다 1장이다. 앞의 함수는 고치지 않았다.
+  //   loops: 둘레 고리들(mm, 돌리기 전의 카드 좌표 [x, z], 안쪽이 왼쪽인 방향), H 벽 높이. q.rot 돌린 각(도, plan.js rotPt와 같은 방향), q.pivot [x, z] 돌리는 중심,
+  //   q.y 밑변 높이(기본 0.65), q.fly·q.rest: fbox와 같다
+  //   벽 두께는 둘레 안쪽으로 쌓는다(이웃 건물에 1mm까지 다가설 수 있게). 볼록한 모서리에서는 z축과 나란한 벽을 두께만큼 줄여 두 벽이 겹치지 않게 한다. 색종이는 벽의 바깥쪽(back)에 붙인다
+  //   돌려주는 것: walls[{ face, L, x0, x1 }](face는 add에 주는 면 이름 'w0'…, x0～x1은 벽 종이의 길이 방향 범위), add(면, 이름, 점, 색, { ply, back, noCut }) — 면은 'top' 또는 벽 이름,
+  //     attach('top', 조각, 놓인 행렬), place, pose({ t, sink, peel }), liftTop, sink, peel, pieces(), faces()(흰 종이들), M0(top의 놓인 행렬), name, H
+  //   좌표: 벽은 그 변의 시작점에서 끝점 쪽이 +x, 밑변이 y 0. 윗면은 [x, −z](돌리기 전의 카드 좌표)
+  const pbox = (name, loops, H, q = {}) => {
+    const y0 = q.y ?? 0.65, FLY = q.fly ?? 300, X1 = V(1, 0, 0), piv = q.pivot || [0, 0], deg = q.rot || 0;
+    const Rw = deg ? T(piv[0], 0, piv[1]).multiply(new THREE.Matrix4().makeRotationY(-rad(deg))).multiply(T(-piv[0], 0, -piv[1])) : null, R = (M) => (Rw ? Rw.clone().multiply(M) : M);
+    const TH = o.TB + 0.05, walls = [], W = {}, M0 = {};
+    for (const P of loops) { const n = P.length;
+      for (let k = 0; k < n; k++) { const a = P[k], b = P[(k + 1) % n], pv = P[(k + n - 1) % n], nx = P[(k + 2) % n], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 0.01) continue;
+        const ux = dx / L, uz = dz / L, conv = (p, q2, r) => (q2[0] - p[0]) * (r[1] - q2[1]) - (q2[1] - p[1]) * (r[0] - q2[0]) > 1e-9, zWall = Math.abs(uz) > Math.abs(ux);
+        const s0 = zWall && conv(pv, a, b) ? TH : 0, s1 = zWall && conv(a, b, nx) ? TH : 0, face = `w${walls.length}`; if (L - s0 - s1 < 0.4) continue;   // 줄이고 나면 0.4mm도 안 남는 턱의 벽은 세우지 않는다
+        W[face] = white(`${name}_${face}`, rect(L - s0 - s1, H, s0, 0)); M0[face] = frame(V(a[0], y0, a[1]), V(ux, 0, uz), Y);
+        const refl = (p, q2, r) => (q2[0] - p[0]) * (r[1] - q2[1]) - (q2[1] - p[1]) * (r[0] - q2[0]) < -1e-9;   // 오목한 모서리(오른쪽으로 꺾임)
+        walls.push({ face, L, x0: s0, x1: L - s1, a, b, reflA: refl(pv, a, b), reflB: refl(a, b, nx) }); } }
+    const outer = loops.filter((P) => area2(P) > 0), inner = loops.filter((P) => area2(P) < 0), tops = [];
+    for (const P of outer) { const holes = inner.filter((Q) => inPoly2(P, Q[0][0], Q[0][1])), toUV = (R2) => R2.map(([x, z]) => [x, -z]);
+      let o2 = toUV(P); if (area2(o2) < 0) o2 = o2.slice().reverse(); const hs = holes.map(toUV).map((h) => (area2(h) > 0 ? h.slice().reverse() : h));
+      tops.push(white(`${name}_top${tops.length ? tops.length : ''}`, hs.length ? [o2, ...hs] : o2)); }
+    M0.top = flat(0, y0 + H + 0.05, 0);
+    const cen = (() => { let sx = 0, sz = 0, nn = 0; for (const P of outer) for (const p of P) { sx += p[0]; sz += p[1]; nn++; } return [sx / nn, sz / nn]; })();
+    const apps = [], riders = [], st = { t: 0, sink: 0, peel: 0 }; let ranked = false;
+    const B = { name, H, M0, walls, loops, center: cen, pieces: () => [...Object.values(W), ...tops, ...apps.map((a) => a.p), ...riders.map((r) => r.piece)], faces: () => [...Object.values(W), ...tops] };
+    B.add = (face, nm, pts, color, a = {}) => { const back = !!a.back, ply = a.ply || 1, up = (ply - 1) * (o.TA + o.plyGap), r0 = Array.isArray(pts[0][0]) ? pts[0] : pts;
+      const p = mkApp(face === 'top' ? tops[0].name : W[face].name, nm, pts, color, back, !!a.noCut), z = back ? -(o.GAP + o.TA) - up : o.TB + o.GAP + up;
+      const c = r0.reduce((s2, P) => [s2[0] + P[0] / r0.length, s2[1] + P[1] / r0.length], [0, 0]), nrm = new THREE.Vector3().setFromMatrixColumn(M0[face], 2).multiplyScalar(back ? -1 : 1);
+      apps.push({ face, p, z, ply, y: new THREE.Vector3(c[0], c[1], 0).applyMatrix4(M0[face]).y, nrm, k: 0 }); ranked = false; return B; };
+    B.attach = (face, piece, M) => { riders.push({ face, piece, rel: M0[face].clone().invert().multiply(M), kids: S.pieces.filter((p) => p.name.startsWith(piece.name + '_')) }); return B; };
+    const apply = () => {
+      if (!ranked) { const ord = apps.slice().sort((a, b) => b.y - a.y); ord.forEach((a, i) => { a.k = ord.length > 1 ? i / (ord.length - 1) : 0; }); ranked = true; }
+      const D = y0 + H + 0.6, dn = st.sink * D, drop = Math.min(dn, Math.max(0, y0 + H + 0.05 - (q.rest ?? 1.0))), M = {};
+      for (const f of Object.keys(W)) M[f] = T(0, -dn, 0).multiply(M0[f]);
+      const e = st.t * st.t, tl = sm(sg(st.t, 0.12, 0.7)), topGone = st.t >= 1;
+      M.top = T(0.14 * FLY * e, FLY * e + 6 * sm(sg(st.t, 0, 0.12)) - drop, 0).multiply(rotAt(V(cen[0], y0 + H, cen[1]), X1, -16 * tl)).multiply(M0.top);
+      for (const f of Object.keys(W)) W[f].set(R(M[f]));
+      for (const tp of tops) { tp.set(R(M.top)); hideP(tp, topGone); }
+      for (const r of riders) { r.piece.set(R(M[r.face].clone().multiply(r.rel))); hideP(r.piece, r.face === 'top' && topGone); for (const kd of r.kids) hideP(kd, r.face === 'top' && topGone); }
+      const out = 3 * sm(sg(st.peel, 0, 0.2));
+      for (const a of apps) { const ee = st.peel > 0.2 ? Math.pow(sg(st.peel, 0.2 + 0.5 * a.k, 0.5 + 0.5 * a.k), 2) : 0, Ma = M[a.face].clone().multiply(T(0, 0, a.z));
+        a.p.set(R(out || ee ? T(a.nrm.x * out + 0.1 * FLY * ee, a.nrm.y * out + FLY * ee, a.nrm.z * out).multiply(Ma) : Ma)); hideP(a.p, ee >= 1 || (a.face === 'top' && topGone)); }
+      return B; };
+    B.pose = (p = {}) => { for (const k of ['t', 'sink', 'peel']) if (p[k] !== undefined) st[k] = p[k]; return apply(); };
+    B.place = () => B.pose({ t: 0, sink: 0, peel: 0 });
+    B.liftTop = (u) => B.pose({ t: u }); B.sink = (u) => B.pose({ sink: u }); B.peel = (u) => B.pose({ peel: u });
+    return B;
+  };
   // 타서 없어지기: 조각 목록이 dir 쪽으로 번지는 불에 타서 구멍이 나며 없어진다. 불이 지나가는 곳은 검게 그을리고 가는 불빛 테가 남는다. 조각은 반투명해지지 않고, 탄 곳의 화소를 그리지 않는다(그림자도 같다).
   // list: 조각들(fbox의 pieces, white로 만든 조각). 조각을 다 놓은 뒤에 부른다. q.dir: 불이 번지는 쪽(기본 [0.3, −1, 0.1]: 위에서 아래로), q.edge: 그을린 테의 폭 mm(기본 5), q.noise: 테가 들쭉날쭉한 폭 mm(기본 14)
   // 돌려주는 set(u): 0이면 그대로, 1이면 다 타서 조각을 감추고 겹침 검사에서 뺀다. 서 있던 자리에서 타므로 타는 동안 다른 종이가 그 자리를 지나가지 않게 한다.
@@ -459,7 +510,7 @@ export function makeLayers(S, opt = {}) {
   //   돌려주는 것: { pieces, h, eave } — pieces는 지붕 흰 종이 4장(색종이는 각 장에 붙어 있다)
   const fboxRoof = (B, name, q = {}) => {
     const e = q.eave ?? 3, h = q.h ?? B.H * 0.5, g = q.gap ?? 1.0, rows = q.rows ?? 4, tw = q.tw ?? 6, lap = q.lap ?? true;
-    const yE = new THREE.Vector3().setFromMatrixPosition(B.M0.top).y + o.TB + (q.lift ?? 0.9), W = B.w + 2 * e, D = B.depth + 2 * e, zc = B.zF - B.depth / 2;
+    const yE = new THREE.Vector3().setFromMatrixPosition(B.M0.top).y + o.TB + (q.lift ?? 0.9), Ev = q.eaves, W = Ev ? B.w + Ev.e + Ev.w : B.w + 2 * e, D = Ev ? B.depth + Ev.n + Ev.s : B.depth + 2 * e, zc = B.zF - B.depth / 2 + (Ev ? (Ev.s - Ev.n) / 2 : 0);
     // 볼록 다각형의 변마다 안쪽으로 d[i]만큼 옮긴 다각형(반시계 방향의 점)
     const inset = (pts, d) => { const n = pts.length, L = [];
       for (let i = 0; i < n; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % n], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l; L.push([ax + nx * d[i], ay + ny * d[i], dx, dy]); }
@@ -471,7 +522,7 @@ export function makeLayers(S, opt = {}) {
     const trapOk = trap0 && trap0.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)) && trap0[2][0] > trap0[3][0] + 1e-6;
     const trap = (trapOk ? trap0 : triL).map(([x, y]) => [x, Math.max(0, y)]);
     const ex = long ? V(1, 0, 0) : V(0, 0, -1), ez = long ? V(0, 0, 1) : V(1, 0, 0);    // 용마루 방향, 용마루에 직각인 바깥쪽(긴 비탈 앞쪽)
-    const C0 = V(B.cx, yE, zc), at = (v, s) => C0.clone().add(v.clone().multiplyScalar(s));
+    const C0 = V(B.cx + (Ev ? (Ev.e - Ev.w) / 2 : 0), yE, zc), at = (v, s) => C0.clone().add(v.clone().multiplyScalar(s));
     const faces = [
       ['s1', at(ez, Bh), ex, ez.clone().multiplyScalar(-Bh).add(V(0, h, 0)).normalize(), trap],
       ['s2', at(ez, -Bh), ex.clone().negate(), ez.clone().multiplyScalar(Bh).add(V(0, h, 0)).normalize(), trap],
@@ -493,8 +544,10 @@ export function makeLayers(S, opt = {}) {
     const inset = (pts, d) => { const n = pts.length, L = [];
       for (let i = 0; i < n; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % n], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l; L.push([ax + nx * d[i], ay + ny * d[i], dx, dy]); }
       return L.map((_, i) => { const [px, py, ux, uy] = L[(i + n - 1) % n], [qx, qy, vx, vy] = L[i], den = ux * vy - uy * vx, t = ((qx - px) * vy - (qy - py) * vx) / den; return [px + ux * t, py + uy * t]; }); };
-    const A0 = (long ? B.w : B.depth) / 2, A = A0 + e, Bh = (long ? B.depth : B.w) / 2 + e, Ls = Math.hypot(Bh, h);
-    const ex = long ? V(1, 0, 0) : V(0, 0, -1), ez = long ? V(0, 0, 1) : V(1, 0, 0), C0 = V(B.cx, yE, zc), at = (v, s) => C0.clone().add(v.clone().multiplyScalar(s));
+    // q.eaves {e, w, s, n}(mm): 면마다 처마 길이. 주면 용마루 방향(ex)과 그 직각 방향(ez)의 처마 합으로 지붕 크기를 정하고 가운데를 옮긴다(sx, sz). 박공 세모는 벽 위에 둔다
+    const Ev = q.eaves, ePx = Ev ? (long ? Ev.e : Ev.n) : e, eMx = Ev ? (long ? Ev.w : Ev.s) : e, ePz = Ev ? (long ? Ev.s : Ev.e) : e, eMz = Ev ? (long ? Ev.n : Ev.w) : e, sx = Ev ? (ePx - eMx) / 2 : 0, sz = Ev ? (ePz - eMz) / 2 : 0;
+    const A0 = (long ? B.w : B.depth) / 2, A = Ev ? A0 + (ePx + eMx) / 2 : A0 + e, Bh = Ev ? (long ? B.depth : B.w) / 2 + (ePz + eMz) / 2 : (long ? B.depth : B.w) / 2 + e, Ls = Math.hypot(Bh, h);
+    const ex = long ? V(1, 0, 0) : V(0, 0, -1), ez = long ? V(0, 0, 1) : V(1, 0, 0), C0 = Ev ? V(B.cx, yE, zc).add(ex.clone().multiplyScalar(sx)).add(ez.clone().multiplyScalar(sz)) : V(B.cx, yE, zc), at = (v, s) => C0.clone().add(v.clone().multiplyScalar(s));
     const upS = (sg) => ez.clone().multiplyScalar(-sg * Bh).add(V(0, h, 0)).normalize(), upE = (sg) => ex.clone().multiplyScalar(-sg * Bh).add(V(0, h, 0)).normalize();
     const faces = [];
     if (type === 'gable') {
@@ -513,18 +566,21 @@ export function makeLayers(S, opt = {}) {
       B.attach('top', P, frame(O, xd, yd)); return P; });
     // 세모(맞배의 박공은 벽 위, 팔작의 합각은 xg 안쪽): 비탈 밑면보다 낮게 두고 색종이를 1장 붙인다
     const tri = (k, sg, xpos, ybase, half, apex) => { const pts = [[-half, ybase], [half, ybase], [0, apex]], P = white(`${name}_${k}`, pts);
-      stick(P, 'w', inset(pts, [0.5, 0.5, 0.5]), q.gable ?? '#986436'); B.attach('top', P, frame(at(ex, sg * xpos), ez.clone().multiplyScalar(-sg), V(0, 1, 0))); pieces.push(P); };
+      stick(P, 'w', inset(pts, [0.5, 0.5, 0.5]), q.gable ?? '#986436'); B.attach('top', P, frame(at(ex, sg * xpos - (Ev ? sx : 0)), ez.clone().multiplyScalar(-sg), V(0, 1, 0))); pieces.push(P); };
     // 세모의 반 폭은 그 높이의 비탈 밑면보다 0.25mm 아래에 들게 줄인다
     const fit = (yb, half) => Math.max(0.6, Math.min(half, Bh * (1 - (yb + 0.25) / h)));
-    if (type === 'gable') { const hb = Bh - e - 0.9; for (const sg of [1, -1]) tri(sg > 0 ? 'ge' : 'gw', sg, A0 + 0.05, 0.3, fit(0.3, hb), h * (1 - 0.9 / Bh) - 0.9); }
+    // q.noGable {e, w, s, n}: 그 쪽 박공 세모를 두지 않는다(이웃 부분과 맞닿은 끝)
+    const skipG = (sg) => !!(q.noGable && q.noGable[sg > 0 ? (long ? 'e' : 'n') : (long ? 'w' : 's')]);
+    // q.gableIn(mm): 박공 세모를 벽에서 안쪽으로 들이는 거리(평면 상자는 벽 두께가 안쪽이어서 세모와 그 색종이가 둘레 밖으로 나오지 않게 1.3)
+    if (type === 'gable') { const hb = Ev ? (long ? B.depth : B.w) / 2 - 0.9 : Bh - e - 0.9; for (const sg of [1, -1]) if (!skipG(sg) && (!Ev || h * (1 - 0.9 / Bh) - 0.9 - 0.3 > 0.8)) tri(sg > 0 ? 'ge' : 'gw', sg, A0 + 0.05 - (q.gableIn || 0), 0.3, fit(0.3, hb), h * (1 - 0.9 / Bh) - 0.9); }
     // 합각 세모는 꼭짓점(h - 0.9)이 밑변(h*kh + 0.8)보다 0.8mm 넘게 높을 때만 만든다.
-    else { const xg = A - Bh * kh, z1 = Bh * (1 - kh), m = 1.0, yb = h * kh + 0.8, ap = h - 0.9; if (ap - yb > 0.8) for (const sg of [1, -1]) tri(sg > 0 ? 'he' : 'hw', sg, xg - 0.6, yb, fit(yb, z1 - m), ap); }
+    else { const xg = A - Bh * kh, z1 = Bh * (1 - kh), m = 1.0, yb = h * kh + 0.8, ap = h - 0.9; if (ap - yb > 0.8) for (const sg of [1, -1]) tri(sg > 0 ? 'he' : 'hw', sg, xg - 0.6 + (Ev ? sg * sx : 0), yb, fit(yb, z1 - m), ap); }
     return { pieces, h, eave: e, type };
   };
   // 카드에 붙인 다각형 색종이 1장(꺾은선 길의 띠). pts는 카드 좌표 [[x, z], …](mm). 네모가 아닌 모양을 바닥에 놓을 때 쓴다. q.y: 밑면 높이(기본 0.05)
   const groundPoly = (name, pts, color, q = {}) => { let P = pts.map(([x, z]) => [x, -z]); if (area2(P) < 0) P = P.slice().reverse();
     return S.piece({ name, pts: P, t: o.TA, color, back: o.white, side: dark(color), step: 1 }).set(flat(0, q.y ?? 0.05, 0)); };
-  return { o, back, front, building, tiledHall, white, stick, tab, rod, ground, groundPoly, ridgeRow, siteFlap, tiles, field, upright, foot, box, fbox, burn, fboxRoof, fboxRoof2 };
+  return { o, back, front, building, tiledHall, white, stick, tab, rod, ground, groundPoly, ridgeRow, siteFlap, tiles, field, upright, foot, box, fbox, pbox, burn, fboxRoof, fboxRoof2 };
 }
 // 접은 상자(fbox)의 벽이 카드 밑으로 내려갈 칼집. 장면 파일의 stage에 paperStage({ W, D, ...boxSlots(cx, zF, w, depth) })로 준다(pm.js의 holes, isles).
 // 벽 4장의 둘레를 따라 카드를 폭 약 2.5mm로 뚫고, 그 안의 카드(상자의 터)는 따로 남긴다. 상자가 여럿이면 holes와 isles를 이어 붙여 준다
