@@ -1,0 +1,8 @@
+{
+  "name": "saekjongi-motion",
+  "private": true,
+  "description": "three.js engine for paper pop-up cuts with cut-out colored paper (Claude Code skill)",
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}

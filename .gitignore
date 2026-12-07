@@ -1,0 +1,12 @@
+# 찍은 결과(mp4, 정지 화면, 모음 그림, 검사 결과). 각자 찍어서 만든다
+out/
+# 각자의 컴퓨터 경로가 든 파일(scripts/shoot.py가 읽는다)
+local.json
+# 설치물과 캐시
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+
+# 판마다의 작업 기록(이 컴퓨터에만 둔다)
+records/

@@ -1,0 +1,4 @@
+# 찍어 본 판
+playwright==1.65.2
+Pillow==13.0.0
+numpy==2.5.5
