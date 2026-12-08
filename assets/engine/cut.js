@@ -29,7 +29,7 @@ import { makeLayers, paperStage, saek, nearSaek, saekDiff, SAEK, GALLAE, boxSlot
 import { makeAppear, DUR } from '/engine/appear.js';
 import { area2 as pArea, bboxOf, rotPt, planAngle, decompose, unionRects, offsetLoops, ringsDist, segDist, outward, cleanLoops } from '/engine/plan.js';
 
-export const CUT_VERSION = '0.19.1';
+export const CUT_VERSION = '0.19.2';
 export const DEF = { touch: 0.5,          // 이웃 건물과 맞닿았다고 보는 간격(m)
   floor: 3.3, bay: 4.2,                    // 창의 줄 수 = 높이 / floor, 칸 수 = 너비 / bay (m)
   tallRatio: 1.4,                          // 높은 건물: 높이가 그 컷 건물 높이의 가운데 값의 tallRatio배 이상
@@ -407,23 +407,26 @@ export function cut(def) {
     cells = fill(-W / 2 + 3, W / 2 - 3, -D / 2 + 3, D / 2 - 3, Q.cell, Q.field, walk, 'gc', [...blockR.map((r) => (Array.isArray(r) ? [r[0] - 2.6, r[1] - 2.6, r[2] + 2.6, r[3] + 2.6] : Object.assign({}, r, { pad: 2.6 }))), ...clear], 0);
     { const stop = [...G.map((g) => (g.plan ? polyOf(g, 1.5) : [g.x0 - 1.5, g.zN - 1.5, g.x1 + 1.5, g.zS + (g.box ? 1.5 : 9)])), ...RW, ...zones.map((r) => [r.x0, r.zN, r.x1, r.zS]), ...clear];
       // 앞서 놓은 길의 띠(drawn) 안으로 들어가는 곳도 끊는다: 엇갈리거나 만나는 길은 먼저 놓은 길의 가장자리에서 맞닿는다
+      // 0.19.2: 중심선 토막과의 거리만으로는 새 띠의 가장자리와 앞 띠가 꺾이는 곳의 튀어나온 모서리가 검사에서 빠져 T자로 만나는 길이 겹쳤다(북촌로 남쪽 l10·l12).
+      //   그래서 놓은 띠의 다각형(drawnP)을 모아 두고, 새 띠의 점마다 가운데·양쪽 가장자리·그 사이 점이 앞 띠 다각형 안이나 0.1mm 안이면 비운다
+      const drawnP = [], inDrawn = (q, hw) => drawnP.some((P) => [-1, -0.5, 0, 0.5, 1].some((k) => { const x = q.x + q.nx * hw * k, z = q.z + q.nz * hw * k; return x > P.bb[0] - 0.2 && x < P.bb[2] + 0.2 && z > P.bb[1] - 0.2 && z < P.bb[3] + 0.2 && ringsDist([P.R], x, z) < 0.1; }));
       const drawn = [], dSeg = (px, pz, [ax, az], [bx, bz]) => { const vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz || 1e-9, t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / L2)); return Math.hypot(px - ax - t * vx, pz - az - t * vz); };
       const inCard = (x, z) => Math.abs(x) < W / 2 - 2 && Math.abs(z) < D / 2 - 2, free = (x, z, h) => inCard(x, z) && !stop.some((r) => (Array.isArray(r) ? x > r[0] - h && x < r[2] + h && z > r[1] - h && z < r[3] + h : ringsDist(r.rings, x, z) < h + r.pad)) && !drawn.some((d) => dSeg(x, z, d.a, d.b) < d.hw + h + 0.3);
       // 길 중심선을 0.5mm 간격으로 짚고(꺾이는 점에서는 두 토막의 가운데 방향), 놓을 수 있는 점이 이어지는 구간마다 다각형 1장으로 오린다. 한 장이어서 꺾이는 곳에서 겹치지 않는다.
       //   높이는 바닥 칸의 윗면(0.25mm)과 작은 종이의 받침(0.5mm) 사이인 0.27mm(색종이 두께 0.2mm). 길 위에 차나 사람을 놓아도 받침과 닿지 않는다
-      for (const l of lines) { const mine = [], S2 = [];
+      for (const l of lines) { const mine = [], mineP = [], S2 = [];
         for (let k = 0; k < l.pts.length - 1; k++) { const [ax, az] = l.pts[k], [bx, bz] = l.pts[k + 1], len = Math.hypot(bx - ax, bz - az); if (len < 0.01) continue;
           const ux = (bx - ax) / len, uz = (bz - az) / len, cnt = Math.max(1, Math.ceil(len / 0.5));
           for (let j = (k === 0 ? 0 : 1); j <= cnt; j++) { const t = len * j / cnt; let nx = -uz, nz = ux;
             if (j === cnt && k < l.pts.length - 2) { const [cx, cz] = l.pts[k + 2], L2 = Math.hypot(cx - bx, cz - bz) || 1, mx2 = -(cz - bz) / L2, mz2 = (cx - bx) / L2, sx = nx + mx2, sz = nz + mz2, sl = Math.hypot(sx, sz) || 1, cs = Math.max(0.5, (sx * nx + sz * nz) / sl); nx = sx / sl / cs; nz = sz / sl / cs; }
             S2.push({ x: ax + ux * t, z: az + uz * t, nx, nz }); } }
-        const ok = S2.map((q) => { const f = free(q.x, q.z, l.hw * 0.7); if (inCard(q.x, q.z)) { l.inN++; if (f) l.onN++; } return f; });
+        const ok = S2.map((q) => { const f = free(q.x, q.z, l.hw * 0.7) && !inDrawn(q, l.hw); if (inCard(q.x, q.z)) { l.inN++; if (f) l.onN++; } return f; });
         let i = 0; while (i < S2.length) { if (!ok[i]) { i++; continue; } let j = i; while (j + 1 < S2.length && ok[j + 1]) j++;
           const run = S2.slice(i, j + 1), rl = run.slice(1).reduce((a, q, m) => a + Math.hypot(q.x - run[m].x, q.z - run[m].z), 0);
-          if (run.length >= 2 && rl >= 2) { LY.groundPoly(`l${l.i}_${l.n}`, [...run.map((q) => [q.x + q.nx * l.hw, q.z + q.nz * l.hw]), ...run.slice().reverse().map((q) => [q.x - q.nx * l.hw, q.z - q.nz * l.hw])], l.c, { y: 0.27 });
+          if (run.length >= 2 && rl >= 2) { const R = [...run.map((q) => [q.x + q.nx * l.hw, q.z + q.nz * l.hw]), ...run.slice().reverse().map((q) => [q.x - q.nx * l.hw, q.z - q.nz * l.hw])]; LY.groundPoly(`l${l.i}_${l.n}`, R, l.c, { y: 0.27 }); mineP.push({ R, bb: bboxOf([R]) });
             roadCells++; l.n++; for (let m = 0; m < run.length - 1; m++) mine.push({ a: [run[m].x, run[m].z], b: [run[m + 1].x, run[m + 1].z], hw: l.hw }); }
           i = j + 1; }
-        drawn.push(...mine); } }
+        drawn.push(...mine); drawnP.push(...mineP); } }
     // 길마다: 카드 안을 지나는 길이 가운데 띠가 놓인 비율(건물 터, 구역, 앞서 놓은 길에 닿아 끊긴 곳은 빠진다)
     const roadEach = lines.map((l) => ({ 길: l.i, 폭_m: l.g.width, 띠: l.n, 카드_안_길이_가운데_놓인_비율: l.inN ? +(l.onN / l.inN).toFixed(2) : 0 }));
     (def.props || []).forEach((p) => { const x = (p.x - mx) * K, z = (p.z - mz) * K, hit = G.find((g) => (g.plan ? ringsDist(g.plan.world, x, z) < 5 : x > g.x0 - 5 && x < g.x1 + 5 && z > g.zN - 4 && z < g.zS + (g.box ? 4 : 10)));
