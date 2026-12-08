@@ -29,7 +29,7 @@ import { makeLayers, paperStage, saek, nearSaek, saekDiff, SAEK, GALLAE, boxSlot
 import { makeAppear, DUR } from '/engine/appear.js';
 import { area2 as pArea, bboxOf, rotPt, planAngle, decompose, unionRects, offsetLoops, ringsDist, segDist, outward, cleanLoops } from '/engine/plan.js';
 
-export const CUT_VERSION = '0.19.2';
+export const CUT_VERSION = '0.19.3';
 export const DEF = { touch: 0.5,          // 이웃 건물과 맞닿았다고 보는 간격(m)
   floor: 3.3, bay: 4.2,                    // 창의 줄 수 = 높이 / floor, 칸 수 = 너비 / bay (m)
   tallRatio: 1.4,                          // 높은 건물: 높이가 그 컷 건물 높이의 가운데 값의 tallRatio배 이상
@@ -441,6 +441,8 @@ export function cut(def) {
     ps.forEach((g) => A.paper(Px[g.k], g.k, { at: g.at, motion: g.kind })); bs.forEach((g) => A.box(Bx[g.k], { at: g.at, motion: g.kind }));
     for (const g of G.filter((x) => change && x.b.after !== undefined)) { if (g.box) A.box(Bx[g.k], { at: g.at, motion: g.kind, hide: true }); else A.paper(Px[g.k], g.k, { at: g.at, motion: g.kind, hide: true }); }
     A.capture();
+    // 색이 다 붙는 때가 컷 끝을 넘으면 마지막 프레임에 덜 붙은 조각이 남는다. 엔진 경고로 센다(0.19.3)
+    { const e = A.end(); if (e > def.seconds - 0.05) window.__pm.warnings.push(`색이 다 붙는 때(${e.toFixed(2)}초)가 컷 길이(${def.seconds}초)를 넘습니다. 마지막 프레임에 덜 붙은 색종이가 남습니다`); }
     // 이름표가 나타나는 때 — 그 건물의 색이 다 붙기 0.6초 전부터(세우는 이름표는 0.8초 동안 일어나고, 바닥 이름표는 4mm 위에서 0.3초 동안 놓인다). 처음부터 서 있는 건물의 이름표는 처음부터 있다
     const tagT = (g) => (g.appears ? A.endOf(g.box ? Bx[g.k] : Px[g.k]) - 0.6 : -1);
     const laid = G.filter((g) => tagOf[g.k] && tagOf[g.k].kind === 'ground').map((g) => ({ at: tagT(g), ps: tagPieces(g).map((p) => ({ p, base: p.mesh.matrix.clone() })) }));

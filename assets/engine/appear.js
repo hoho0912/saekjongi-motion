@@ -44,8 +44,9 @@ export function makeAppear(S, q = {}) {
       walls.forEach((k) => (k.key = 0.85 * (r4of(k.p)[1] - lo) / Math.max(1e-6, hi - lo) + 0.15 * rr())); walls.sort((a, b) => a.key - b.key).forEach((k, i) => (k.t = W0 + (W1 - W0 - 0.35) * i / Math.max(1, walls.length - 1))); }
     // 기와 조각도 그 건물의 붙이는 동작대로 붙는다.
     //   press 비탈 1면의 기와 조각이 한꺼번에 놓였다가 눌려 붙고 비탈마다 차례로 / windows 기와 조각이 흩어진 차례로 하나씩 / stack 처마부터 용마루 쪽으로 줄마다
-    // 기와 바탕 색종이도 동작대로 붙는다.
-    if (roofTiles.length || roofBed.length) { const R0 = W1 - 0.2, R1 = t0 + COLOR; roofBed.forEach((k, i) => (k.t = motion === 'press' ? R0 : motion === 'windows' ? R0 + 0.3 * rr() : R0 + 0.08 * i));
+    // 기와 바탕 색종이도 동작대로 붙는다. 아래부터 쌓아 붙이기의 바탕은 0.08초 간격이되, 바탕이 많은 건물(평면 상자의 네모 부분마다 1장)도 기와가 붙기 시작하는 R0 + 0.35초 전에
+    //   다 붙게 간격을 0.3초 ÷ (장수 − 1)까지 줄인다(0.19.3. 가회동 31번지에서 바탕이 5장을 넘는 23채가 기와보다 늦게 붙고, 7채는 색이 2.3초를 넘겨 컷 끝을 넘겼다)
+    if (roofTiles.length || roofBed.length) { const R0 = W1 - 0.2, R1 = t0 + COLOR; roofBed.forEach((k, i) => (k.t = motion === 'press' ? R0 : motion === 'windows' ? R0 + 0.3 * rr() : R0 + Math.min(0.08, 0.3 / Math.max(1, roofBed.length - 1)) * i));
       const ys = roofTiles.map((k) => r4of(k.p)[1]), lo = Math.min(...ys), hi = Math.max(...ys) || 1, Ra = R0 + 0.35, span = R1 - R0 - 0.7;
       if (motion === 'press') { const keys = shuffle([...new Set(roofTiles.map((k) => k.p.name.split('_t_')[0]))]);
         roofTiles.forEach((k) => (k.t = Ra + span * keys.indexOf(k.p.name.split('_t_')[0]) / Math.max(1, keys.length) + 0.03 * rr())); }
