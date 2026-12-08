@@ -17,7 +17,7 @@ npm install
 ## 찍기
 
 ```bash
-python scripts/shoot.py examples/cut_block.js --still 0 150 269
+python scripts/shoot.py examples/cut_block.js --still 0 180 269
 python scripts/shoot.py examples/cut_block.js --twice 12 --sheet 12
 ```
 

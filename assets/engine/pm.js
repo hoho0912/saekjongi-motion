@@ -210,6 +210,15 @@ export function makeStage(def = {}) {
   // 탁자(단색 바탕)와 판
   const table = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), FLAT ? new THREE.MeshBasicMaterial({ color: o.tableColor }) : new THREE.MeshStandardMaterial({ color: o.tableColor, roughness: 1 }));
   table.rotation.x = -Math.PI / 2; table.position.y = -o.BT; table.receiveShadow = true; scene.add(table);
+  // 카드 둘레의 옅은 그림자(edgeShade를 준 무대만): 카드와 바탕이 같은 흰색이어서, 주광의 그림자가 지지 않는 오른쪽·앞쪽·뒤쪽 가장자리가 바탕에 묻혔다.
+  //   빛과 색은 그대로 두고, 카드가 바탕에 닿는 둘레에 카드 밑에서 번져 나오는 그림자 면 1장을 바탕 위에 깐다(21 검정의 값, 가장자리에서 edgeShade만큼 어둡고 edgeBlur mm에 걸쳐 흐려진다).
+  //   종이가 아니어서 조각 목록(겹침 검사)에 넣지 않고, 평평하게 찍는 검사(flat)에서는 깔지 않는다
+  if (!FLAT && o.edgeShade > 0) { const m = (o.edgeBlur ?? 5) * 2.4, px = Math.min(6, 4096 / (Math.max(o.W, o.D) + 2 * m)), cv = document.createElement('canvas'); cv.width = Math.ceil((o.W + 2 * m) * px); cv.height = Math.ceil((o.D + 2 * m) * px);
+    const g = cv.getContext('2d'); g.shadowColor = `rgba(35, 31, 32, ${Math.min(1, o.edgeShade * 2)})`; g.shadowBlur = (o.edgeBlur ?? 5) * px * 2; g.shadowOffsetX = cv.width * 2; g.fillStyle = '#231f20';
+    g.beginPath(); g.roundRect(m * px - cv.width * 2, m * px, o.W * px, o.D * px, 5 * px); g.fill();   // 네모는 캔버스 밖에 그리고 번진 그림자만 캔버스에 남긴다
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(o.W + 2 * m, o.D + 2 * m), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = -o.BT + 0.03; halo.renderOrder = -1; scene.add(halo); }
   // 칼집 구멍: 네모 [x0, zN, x1, zS] 또는 다각형 { pts: [[x, z], …] }(카드 mm). 판의 좌표(x + W/2, D/2 − z)로 옮기고 시계 방향으로 둔다
   const a2 = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
   const bHoles = (o.holes || []).map((h) => { if (Array.isArray(h)) { const [x0, zN, x1, zS] = h; return rect(x1 - x0, zS - zN, x0 + o.W / 2, o.D / 2 - zS).reverse(); }
@@ -226,7 +235,9 @@ export function makeStage(def = {}) {
     const key = new THREE.DirectionalLight('#ffffff', o.key);
     key.position.set(...o.keyPos); key.target.position.set(0, 0, 0); scene.add(key.target);
     key.castShadow = true; key.shadow.mapSize.set(4096, 4096);
-    Object.assign(key.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 50, far: 1200 });
+    // 그림자 범위는 카드 크기에 맞춘다(260mm 아래로는 줄이지 않는다). 범위가 260으로 고정이던 때에는 가로 620mm 카드의 모서리 가까이 선 건물의 그림자가 통째로 빠졌다
+    const sx = Math.max(260, Math.hypot(o.W, o.D) / 2 + 80);
+    Object.assign(key.shadow.camera, { left: -sx, right: sx, top: sx, bottom: -sx, near: 50, far: Math.max(1200, 600 + sx * 1.5) });
     key.shadow.bias = -0.0004; key.shadow.normalBias = 0.12; key.shadow.radius = 3;
     scene.add(key);
     scene.add(new THREE.HemisphereLight('#ffffff', '#989698', o.hemi));

@@ -21,7 +21,8 @@ const metalMat = (S, color, m) => {
 };
 
 // 흰 카드와 밝은 바탕, 빛. 장면 파일의 stage에 준다(카드 크기 W, D는 o로 더한다)
-export const paperStage = (o = {}) => Object.assign({ boardColor: '#ffffff', tableColor: '#ffffff', key: 2.0, hemi: 1.95, fill: 0.35, keyPos: [330, 250, 330] }, o);
+// edgeShade, edgeBlur: 카드 둘레 바탕에 까는 옅은 그림자의 진하기(0～1)와 번지는 폭(mm). 카드와 바탕이 같은 하양이어서 이것이 없으면 그림자가 지지 않는 쪽의 카드 가장자리가 보이지 않는다
+export const paperStage = (o = {}) => Object.assign({ boardColor: '#ffffff', tableColor: '#ffffff', key: 2.0, hemi: 1.95, fill: 0.35, keyPos: [330, 250, 330], edgeShade: 0.16, edgeBlur: 5 }, o);
 // 색종이 색 목록: 종이나라 「같은색 단면색종이」 25색의 번호와 이름과 색 값.
 // 색 값은 종이나라 웹사이트 제품 쪽(jongienara.co.kr/product/view/PLAY/942) 상세 설명 그림의 「같은색 단면색종이 25가지 색 견본」에서 동그라미마다 뽑은 화소 값이다.
 // 24 금색과 25 은색은 실제로는 빛을 반사하는 종이지만, 옵션 없이 붙이면 견본의 색 그대로 평평한 색으로 칠하고, stick(…, { metal: true })로 붙이면 빛을 반사하게 칠한다.

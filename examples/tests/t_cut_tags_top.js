@@ -22,4 +22,4 @@ export default cut({ title: '컷 자료 본보기', seconds: 9, scale: 1.6,
   ],
   ground: [{ kind: 'road', x0: -66, x1: 64, zN: 12, zS: 26, label: '큰길' }, { kind: 'grass', x0: 48, x1: 62, zN: -12, zS: 4 }],
   props: [{ kind: 'car', x: -20, z: 19, color: '#f0c020' }, { kind: 'car', x: 30, z: 20, color: '#2c5aa0', size: 1.6 }, { kind: 'tree', x: 55, z: -4 }, { kind: 'person', x: 0, z: 34 }, { kind: 'person', x: -44, z: 33, color: '#2e8b57' }],
-  camera: { from: { fov: 22, az: 20, el: 16, dist: 260, target: [10, 8, 6] }, mid: { fov: 16, az: 12, el: 30, dist: 620, target: [0, 20, -10] }, to: { fov: 16, az: 4, el: 50, dist: 640, target: [0, 20, -10] } } });
+  camera: { from: { fov: 22, az: 20, el: 16, dist: 260, target: [10, 8, 6] }, mid: { fov: 16, az: 12, el: 30, dist: 700, target: [0, 46, -10] }, to: { fov: 16, az: 4, el: 50, dist: 640, target: [0, 20, -10] } } });

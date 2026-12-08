@@ -70,7 +70,7 @@ def cut_gate(cut_path, info, out, tag):
     n, col = notes.get("나타나는_건물", notes.get("건물", 0)), notes.get("색종이가_붙는_시각을_정한_건물", 0)
     print(f"컷 자료 층 cut.js {notes['cut']}")
     print(f"  건물 {notes.get('건물')}채(나타나는 건물 {n}, 처음부터 서 있는 건물 {notes.get('처음부터_서_있는_건물')}), 행각과 담장 {notes.get('행각과_담장')}: 접은 상자 {notes.get('접은_상자')}, 앞모습 종이 {notes.get('앞모습_종이')}")
-    print(f"  색종이가 붙는 시각을 엔진이 정한 건물 {col}/{n}(나타나는 건물 가운데), 붙는 조각 {notes.get('붙는_조각')}개, 색이 다 붙는 때 {notes.get('색이_다_붙는_초')}초")
+    print(f"  색종이가 붙는 시각을 엔진이 정한 건물 {col}/{n}(나타나는 건물 가운데), 붙는 조각 {notes.get('붙는_조각')}개, 색이 다 붙는 때 {notes.get('색이_다_붙는_초')}초(프레임 {notes.get('색이_다_붙는_프레임')}부터 다 붙은 모습)")
     print(f"  붙이는 동작: {notes.get('붙이는_동작')}")
     print(f"  이름표 {notes.get('이름표')}, 바닥 색종이 {notes.get('바닥_칸')}장(그 가운데 조각으로 채우기로 놓이는 것 {notes.get('조각으로_채우는_바닥_색종이')}장)")
     fl = notes.get("바닥에_표시한_건물") or []
