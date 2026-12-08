@@ -160,11 +160,12 @@ export function makeLayers(S, opt = {}) {
 
   // 뒤로 눕는 종이. 외곽선의 x는 카드의 x 그대로, y는 접힌 선에서 위로. zh는 접힌 선의 z, level은 누웠을 때의 층(0이 맨 아래)
   // 누웠을 때 앞면이 위를 본다(색종이가 보인다). 일어나면 앞면이 카메라 쪽을 본다.
-  const back = (name, outline, zh, level = 0) => {
+  // tabD: 카드에 붙인 부분이 접힌 선에서 앞으로 나오는 길이(mm). 바로 앞에 다른 앞모습 종이가 가까이 서 있으면 cut.js가 줄여서 준다
+  const back = (name, outline, zh, level = 0, tabD = 8) => {
     const xs = outline.map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
     const card = S.piece({ name, pts: outline, t: o.TB, color: o.white, back: o.white, side: o.edge });
     const tw = Math.max(o.tabMin, x1 - x0 - 2 * o.tabInset), gB = o.TB + BEND.r; // 붙인 부분은 꺾인 곳이 차지하는 만큼 접힌 선 쪽을 줄인다(앞쪽 끝은 그대로)
-    S.piece({ name: `${name}_tab`, pts: rect(tw, 8 - gB), t: 0.5, color: o.tab, side: o.edge }).set(flat(x0 + o.tabInset, 0.05, zh + 8));
+    S.piece({ name: `${name}_tab`, pts: rect(tw, tabD - gB), t: 0.5, color: o.tab, side: o.edge }).set(flat(x0 + o.tabInset, 0.05, zh + tabD));
     const bendSet = bendStrips(name, V(x0 + o.tabInset, 0, zh), V(0, 0, -1), tw);
     const apps = [];
     const L = { name, x0, x1, zh, level, delay: 0,
