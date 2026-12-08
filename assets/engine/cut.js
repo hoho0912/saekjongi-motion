@@ -376,7 +376,7 @@ export function cut(def) {
     const zones = Z0.map((z, i) => { const r = mm(z), c = saek(nearSaek(z.color || (z.kind === 'grass' ? '#3f8f4a' : z.kind === 'water' ? '#2c7fb8' : z.kind === 'road' ? '#8e8a8a' : Q.walk), z.colorName ? { gallae: z.colorName } : { noMetal: true }));
       const rows = Math.max(1, Math.round((r.zS - r.zN) / Q.field * 2)), ch = (r.zS - r.zN) / rows, made = []; zoneN += fill(r.x0, r.x1, r.zN, r.zS, ch, Q.field / 2, c, `z${i}_`, [...tabR, ...clear, ...PG.map((g) => polyOf(g, 1.0))], 0.6, made);
       // 평면 건물에만 닿아 비운 칸은 그 줄 높이 전체를 비우지 않는다(0.19.1). 구역은 높이 Q.field/2 안팎의 한 줄로 깔려서, 건물 둘레 1.6mm 안에 닿는 칸이 하나만 있어도
-      //   띠가 끊겼다(북촌로 띠가 건물 3채 옆에서 끊김). 그 칸만 z를 0.5mm로 훑어 닿지 않는 높이 구간을 찾고, x로 이웃한 칸과 겹치는 구간(2mm 이상)끼리 이어 조각 1장으로 깐다.
+      //   띠가 끊겼다(북촌로 띠가 건물 3채 옆에서 끊김). 그 칸만 z를 0.5mm로 훑어 닿지 않는 높이 구간을 찾고, x로 이웃한 칸과 겹치는 구간(2mm 이상)끼리 이어 조각 1장으로 깐다(길이는 한 줄 높이 조각과 같이 Q.field/2까지).
       //   앞모습 종이의 붙인 부분·행각(tabR)과 이름표 자리(clear)에 닿은 칸은 앞 판 그대로 비운다(0.19.0 전부터 있던 장면의 화면을 바꾸지 않게)
       if (PG.length) { const SKo = [...tabR, ...clear], SKp = PG.map((g) => polyOf(g, 1.0)), SKa = [...SKo, ...SKp], step = Math.min(ch, 3.5); let sn = 0;
         const lay = (t) => { if (t.x1 - t.x0 > 2 && t.zb - t.za >= 2) { const p = LY.ground(`z${i}_s${sn++}`, t.x0 + 0.4, t.za + 0.4, t.x1 - 0.4, t.zb - 0.4, c); made.push({ p, r: [t.x0, t.za, t.x1, t.zb] }); zoneN++; } };
@@ -387,7 +387,9 @@ export function cut(def) {
                 if (ok && a0 === null) a0 = y; if (!ok && a0 !== null) { free.push([a0, y]); a0 = null; } } if (a0 !== null) free.push([a0, zb]); }
             const next = [];
             for (const [fa, fb] of free) { const t = open.find((o) => !o.used && Math.min(o.zb, fb) - Math.max(o.za, fa) >= 2);
-              if (t) { t.used = true; next.push({ x0: t.x0, x1: x + step, za: Math.max(t.za, fa), zb: Math.min(t.zb, fb) }); } else next.push({ x0: x, x1: x + step, za: fa, zb: fb }); }
+              // 한 장의 길이는 한 줄 높이 조각과 같이 Q.field/2를 넘기지 않는다: 넘으면 그 장을 깔고 이 칸에서 새로 시작한다
+              if (t && x + step - t.x0 > Q.field / 2) { t.used = true; lay(t); next.push({ x0: x, x1: x + step, za: fa, zb: fb }); }
+              else if (t) { t.used = true; next.push({ x0: t.x0, x1: x + step, za: Math.max(t.za, fa), zb: Math.min(t.zb, fb) }); } else next.push({ x0: x, x1: x + step, za: fa, zb: fb }); }
             open.filter((o) => !o.used).forEach(lay); open = next; }
           open.forEach(lay); } }
       // 그 위에 작은 종이(나무, 차, 사람)나 구역 이름이 놓이는 조각은 처음부터 붙여 둔다(빈 카드 위에 차와 글자가 먼저 서 있지 않게). 나머지 조각이 조각으로 채우기로 놓인다
