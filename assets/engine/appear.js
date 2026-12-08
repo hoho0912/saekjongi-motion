@@ -12,7 +12,7 @@
 //   A.box(B, { at: 1.2, motion });  A.paper(L, '이름', { at: 0.4, motion });   // B: fbox(지붕을 얹고 place한 뒤), L: back이 돌려준 종이와 그 이름
 //   A.capture;                                    // 모든 종이를 다 놓은 뒤 1번
 //   return (t) => ({ appear: A.update(t) });        // 프레임마다. 상자와 종이를 놓고 색종이를 붙인다
-// 값: rise 올라오는 시간(0.9초), stand 종이가 일어나는 시간(1.0초), color 색이 들어가는 시간(2.2초), gap 올라온 뒤 색이 들기까지(0.15초). 시작값은 Claude가 정했다
+// 값: rise 올라오는 시간(0.9초), stand 종이가 일어나는 시간(1.0초), color 색이 들어가는 시간(2.2초), gap 올라온 뒤 색이 들기까지(0.15초). 모두 시작값이다
 import { THREE, smooth, seg } from '/engine/pm.js';
 const Tm = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), Rr = (ax, deg) => new THREE.Matrix4()[`makeRotation${ax}`](deg * Math.PI / 180);
 const r4of = (p) => { const g = p.mesh.geometry; g.computeBoundingBox(); const b = g.boundingBox; return [b.min.x, b.min.y, b.max.x - b.min.x, b.max.y - b.min.y]; };
@@ -45,7 +45,7 @@ export function makeAppear(S, q = {}) {
     // 기와 조각도 그 건물의 붙이는 동작대로 붙는다.
     //   press 비탈 1면의 기와 조각이 한꺼번에 놓였다가 눌려 붙고 비탈마다 차례로 / windows 기와 조각이 흩어진 차례로 하나씩 / stack 처마부터 용마루 쪽으로 줄마다
     // 기와 바탕 색종이도 동작대로 붙는다. 아래부터 쌓아 붙이기의 바탕은 0.08초 간격이되, 바탕이 많은 건물(평면 상자의 네모 부분마다 1장)도 기와가 붙기 시작하는 R0 + 0.35초 전에
-    //   다 붙게 간격을 0.3초 ÷ (장수 − 1)까지 줄인다(0.19.3. 가회동 31번지에서 바탕이 5장을 넘는 23채가 기와보다 늦게 붙고, 7채는 색이 2.3초를 넘겨 컷 끝을 넘겼다)
+    //   다 붙게 간격을 0.3초 ÷ (장수 − 1)까지 줄인다(줄이지 않으면 바탕이 5장을 넘는 건물에서 바탕이 기와보다 늦게 붙고 색이 다 붙는 때가 늦어진다)
     if (roofTiles.length || roofBed.length) { const R0 = W1 - 0.2, R1 = t0 + COLOR; roofBed.forEach((k, i) => (k.t = motion === 'press' ? R0 : motion === 'windows' ? R0 + 0.3 * rr() : R0 + Math.min(0.08, 0.3 / Math.max(1, roofBed.length - 1)) * i));
       const ys = roofTiles.map((k) => r4of(k.p)[1]), lo = Math.min(...ys), hi = Math.max(...ys) || 1, Ra = R0 + 0.35, span = R1 - R0 - 0.7;
       if (motion === 'press') { const keys = shuffle([...new Set(roofTiles.map((k) => k.p.name.split('_t_')[0]))]);
@@ -53,7 +53,8 @@ export function makeAppear(S, q = {}) {
       else if (motion === 'windows') roofTiles.forEach((k) => (k.t = Ra + span * rr()));
       else roofTiles.forEach((k) => (k.t = Ra + span * (0.8 * (r4of(k.p)[1] - lo) / Math.max(1e-6, hi - lo) + 0.2 * rr()))); }
     // 붙은 뒤 돌아가 있는 각도: 작은 조각 1.4도, 큰 조각 0.45도. 아래부터 쌓아 붙이는 큰 조각은 0.12도(이웃 조각과 0.44mm 떨어져 있어 더 돌리면 겹친다 — 참고 문서 「장치」)
-    let end = t0; for (const k of kids) { const small = area(k) < big * 0.25, dur = small ? 0.3 : 0.45; acts.push({ k, t0: k.t, dur, skew: motion === 'stack' ? 0.12 : small ? 1.4 : 0.45, lift: small ? 3 : 5 }); end = Math.max(end, k.t + dur); }
+    // 조각이 붙기 시작하는 때는 색이 들어가는 시간(COLOR) 안에 다 붙도록 당긴다(큰 벽 조각이 많은 건물에서 0.18초 간격으로 놓다 보면 끝을 넘는다. cut.js가 컷 길이를 COLOR로 셈한다)
+    let end = t0; for (const k of kids) { const small = area(k) < big * 0.25, dur = small ? 0.3 : 0.45; k.t = Math.min(k.t, t0 + COLOR - dur); acts.push({ k, t0: k.t, dur, skew: motion === 'stack' ? 0.12 : small ? 1.4 : 0.45, lift: small ? 3 : 5 }); end = Math.max(end, k.t + dur); }
     return end; };
   const api = {
     box(B, o = {}) { const whites = B.pieces().filter((p) => !B.pieces().some((w) => w !== p && p.name.startsWith(w.name + '_')));

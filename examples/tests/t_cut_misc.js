@@ -1,4 +1,4 @@
-// t_cut_misc.js — 0.17.6 시험 장면(실제 장소가 아닌 시험 값). 통로가 닿는 기와집(passage), 바뀔 건물(replaced), 건물이 나타나는 컷의 행각(row)과 담장(wall), walk·water 바닥과 구역 이름. 바라는 결과: 겹침 0, 이름표는 건물이 선 뒤에 놓인다.
+// t_cut_misc.js — 시험 장면(실제 장소가 아닌 시험 값). 통로가 닿는 기와집(passage), 바뀔 건물(replaced), 건물이 나타나는 컷의 행각(row)과 담장(wall), walk·water 바닥과 구역 이름. 바라는 결과: 겹침 0, 이름표는 건물이 선 뒤에 놓인다.
 // 엔진(cut.js, appear.js)을 고친 뒤 이 폴더의 t_cut_*.js를 모두 찍어 본다: shoot.py <파일> --still 0 <가운데> <마지막>
 import { cut } from '/engine/cut.js';
 export default cut({ title: '갈래 시험', seconds: 9, scale: 1.6, source: '시험 값',

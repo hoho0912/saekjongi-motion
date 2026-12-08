@@ -12,7 +12,7 @@
 // 덮개마다 카드에 붙인 부분과 접힌 선을 넣었다(LY.tab). 아래 종이를 앞으로 8.4mm 늘려 그 위에 카드에 붙인 부분을 붙이고,
 //   덮개의 접힌 선은 그 위(카드에서 1.3mm)에 둔다. 덮개가 90도를 넘으면 접힌 선이 cos²(각도)만큼 올라간다(m04와 같다).
 // 값: TABY 0.70mm, HY 1.3mm, LIFT 1.8mm(m04와 같은 값과 까닭).
-// 0.7.0 엔진의 꺾인 띠(bendStrips)는 붙인 부분의 윗면을 카드에서 0.55mm로 보고 놓는다. 이 장치는 붙인 부분을 아래 종이 위로 0.65mm 올려 두었으므로,
+// 엔진의 꺾인 띠(bendStrips)는 붙인 부분의 윗면을 카드에서 0.55mm로 보고 놓는다. 이 장치는 붙인 부분을 아래 종이 위로 0.65mm 올려 두었으므로,
 //   덮개를 0.65mm 낮춘 자리로 엔진에 놓게 한 뒤(꺾인 띠가 그 자리에 맞춰 놓인다) 덮개, 덮개의 색종이, 꺾인 띠를 함께 0.65mm 올린다. 
 import { V, X, hinge, flat, rect, circle, smooth, seg, rad, THREE } from '/engine/pm.js';
 import { makeLayers, paperStage, PAL, reach, at, saek, numberShape } from '/engine/layers.js';

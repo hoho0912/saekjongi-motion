@@ -1,4 +1,4 @@
-// p01_paste.js — 색종이를 붙이는 움직임 2가지(4.8초), 0.15.0.
+// p01_paste.js — 색종이를 붙이는 움직임 2가지(4.8초)
 // 유튜브 「표현기법 :: 색종이 콜라주」(https://www.youtube.com/watch?v=CIl05jWnQZY)에서 본 차례를 옮겼다: 풀은 흰 바탕에 넓게 바르고 번들거리는 자국이 남는다 → 조각을 바로 위에서 놓고 누른다
 //   → 큰 조각은 모양을 맞춰 오린 1장으로 붙인다 → 작은 조각은 마지막에 덧붙인다 → 작은 조각으로 채울 때는 모양·방향·차례가 제각각이다 → 다 붙은 조각은 반듯하게 맞지 않는다
 // ② 놓였다가 눌려 붙기(paste): 색종이 1장이 면 앞에서 조금 기울어진 채 놓이고, 아래쪽이 먼저, 옆쪽이 나중에 눌린다. 붙은 뒤에도 가운데를 축으로 조금 돌아가 있다
@@ -12,7 +12,7 @@ const C = { wall: ns('#e7c796'), glass: ns('#2c4f86', { gallae: '파랑' }), sig
 const Tm = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), R = (ax, deg) => new THREE.Matrix4()[`makeRotation${ax}`](deg * Math.PI / 180);
 const rnd = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 const b = { cx: 0, zF: 4, w: 64, d: 30, H: 32 }, CAM = [{ fov: 18, az: -20, el: 20, dist: 430, target: [0, 12, 10] }];
-export default { title: '색종이를 붙이는 움직임', duration: 4.8, stage: paperStage({ W: 150, D: 110, tableColor: C.sky }), cameras: CAM, shotAt: () => 0,
+export default { title: '색종이를 붙이는 움직임', duration: 4.8, stage: paperStage({ W: 150, D: 110 }), cameras: CAM, shotAt: () => 0,
   build(S) { const LY = makeLayers(S, {}), B = LY.fbox('bd', b.cx, b.zF, b.w, b.d, b.H, { top: 'fly' }), acts = [], pops = [], fills = [], rr = rnd(7), last = () => S.pieces[S.pieces.length - 1], x0 = -b.w / 2, top = b.H - 1;
     // ② 붙는 색종이 1장. [xl, yb, w, h]는 면의 좌표에서 그 색종이의 네모, skew는 다 붙은 뒤에 돌아가 있는 각도의 한도(도)
     const paste = (face, p, [xl, yb, w, h], t0, dur, skew = 0.5) => { const F = B.M0[face], rz = (rr() - 0.5) * 2 * skew, side = rr() < 0.5 ? 1 : -1;

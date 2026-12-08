@@ -329,7 +329,7 @@ export function project(cam, v) { const p = v.clone().project(cam); return [(p.x
 async function boot() {
   const url = Q.get('scene'); if (!url) throw new Error('scene= 인자가 없습니다');
   const mod = (await import(url)).default;
-  // 맥에만 있는 서체 1개였던 것을, 다른 운영체제의 한글 서체를 뒤에 이었다(깃허브 공개 준비).
+  // 맥의 서체 뒤에 다른 운영체제의 한글 서체를 이었다.
   const FONT = '"Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "NanumGothic"';
   try { await document.fonts.load(`800 20px ${FONT}`, '흥례문 1995'); } catch (e) { /* 설치된 서체는 load가 필요 없다 */ }
   const fc = document.createElement('canvas').getContext('2d');

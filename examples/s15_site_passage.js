@@ -16,7 +16,7 @@ const X = (x) => x + 35, Z = (z) => z - 6;
 export default {
   title: '건물 터와 통로', duration: 11, stage: paperStage({ W: 236, D: 140 }),
   cameras: [
-    { fov: 20, az: -16, el: 44, dist: 560, target: [0, 4, 4] },            // 카드 전체 화면(사용자가 보낸 화면과 같이 높고 비스듬히)
+    { fov: 20, az: -16, el: 44, dist: 560, target: [0, 4, 4] },            // 카드 전체 화면(높고 비스듬히)
     { fov: 22, az: -34, el: 44, dist: 250, target: [X(-40), 4, Z(-10)] },  // 초록 통로가 청사 터로 들어오는 곳
     { fov: 22, az: 14, el: 58, dist: 230, target: [X(-108), 2, Z(24)] },   // 상자 길이 박물관 터에서 시작하는 곳(터는 앞모습 종이 뒤에 있어 높은 각도에서 보인다)
   ],

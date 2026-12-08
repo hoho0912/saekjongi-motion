@@ -20,7 +20,7 @@ import { makeLayers, saek } from '/engine/layers.js';
 const WHITE = '#ffffff', TABW = '#ffffff', SKY = '#ffffff';
 // 색종이 6가지(색 목록 번호): 12 탁한갈색(벽돌), 14 밝은황갈색(황토), 7 청록, 20 밝은회색(회청), 21 검정(창과 지붕), 24 금색(돌과 길).
 const BRICK = saek(12), OCHRE = saek(14), TEAL = saek(7), BLUE = saek(20), INK = saek(21), SAND = saek(16); // 모래 #cdbfa6은 금속이 아니어서 nearSaek(#cdbfa6, { noMetal: true }) → 16 밝은회분홍(앞 번호 24 금색).
-const TB = 0.6, TA = 0.2, GAP = 0.35, LAY = 2.8; // 한 층 높이는 0.5.2 값을 그대로 둔다(식의 값은 접힌 귀퉁이까지 3장 1.9mm)
+const TB = 0.6, TA = 0.2, GAP = 0.35, LAY = 2.8; // 한 층 높이는 2.8mm로 둔다(식의 값은 접힌 귀퉁이까지 3장 1.9mm)
 export default {
   title: '색종이 팝업 — 길가 건물 줄, 색종이 2장 겹쳐 붙이기(시험 화면)', duration: 8.5,
   stage: { W: 268, D: 220, boardColor: WHITE, tableColor: SKY, key: 2.0, hemi: 1.95, fill: 0.35, keyPos: [330, 250, 330] },

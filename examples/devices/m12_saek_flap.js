@@ -6,7 +6,7 @@
 // 상태 값 whiteUp: 덮개의 흰 뒷면이 카메라 쪽을 보면 true(뒷면의 바깥 법선과 카메라 쪽 방향의 내적 > 0).
 // 값: 덮개 색 2 밝은주황, 아래 그림 색 9 밝은남색, TABY 0.70mm, HY 1.3mm, 넘어간 뒤 올라가는 높이 LIFT 0.5mm(색종이 0.2 + 여유 0.3), 막대가 붙는 점은 색종이 윗면에서 0.15mm 위.
 // 실제 건물이 아닌 장치 표본이다.
-// 0.7.0 엔진의 꺾인 띠(bendStrips)는 붙인 부분의 윗면을 카드에서 0.55mm로 보고 놓는다. 이 장치는 붙인 부분을 아래 종이 위로 0.65mm 올려 두었으므로,
+// 엔진의 꺾인 띠(bendStrips)는 붙인 부분의 윗면을 카드에서 0.55mm로 보고 놓는다. 이 장치는 붙인 부분을 아래 종이 위로 0.65mm 올려 두었으므로,
 //   덮개를 0.65mm 낮춘 자리로 엔진에 놓게 한 뒤(꺾인 띠가 그 자리에 맞춰 놓인다) 덮개, 덮개의 색종이, 꺾인 띠를 함께 0.65mm 올린다. 덮개를 붙인 부분보다 먼저 만들어야 엔진이 꺾인 띠를 둔다.
 import { V, Z, hinge, flat, rect, circle, smooth, seg, rad, THREE } from '/engine/pm.js';
 import { makeLayers, paperStage, PAL, reach, at, saek } from '/engine/layers.js';

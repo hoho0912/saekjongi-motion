@@ -13,9 +13,9 @@
 쓰는 법
   shoot.py <장면 파일 경로> [--still N ...] [--flags flat] [--twice K] [--sheet 8] [--keep]
     결과는 장면 파일이 있는 폴더의 out/ 에 생긴다. 엔진은 스킬 폴더의 assets/engine/ 에서 읽는다.
-엔진이 센 칠한 색(info.colors)을 값 파일 「색종이_목록」의 25색과 대조해, 25색 밖의 색을 출력하고 check.json의 off_palette에 적는다(--still에서도).
+엔진이 센 칠한 색(info.colors)을 값 파일 「색종이_목록」의 25색과 대조해, 25색 밖의 색을 출력하고 check.json의 off_palette에 적는다(--still에서는 출력만 하고 check.json을 쓰지 않는다).
   막는 것: 장면 파일이나 엔진이 종이, 색종이, 카드, 바탕, 글자에 25색 밖의 값을 준 것.  못 막는 것: 엔진의 colors에 들지 않는 색(빛의 색, 장면 파일이 three.js로 직접 만든 재질).
-엔진 경고(window.__pm.warnings)와 페이지 오류 알림(pageerror, console.error)을 check.json의 warnings에 저장하고, 출력의 마지막 줄에 경고 수를 적는다(--still에서도).
+엔진 경고(window.__pm.warnings)와 페이지 오류 알림(pageerror, console.error)을 check.json의 warnings에 저장하고, 출력의 마지막 줄에 경고 수를 적는다(--still에서는 출력만 한다).
   페이지 오류 알림은 출력만 하고 경고 수에 넣지 않으면 그려지지 않은 종이가 「경고 0개」로 지나간다(점에 NaN이 든 지붕 비탈).
 결과
   out/<이름>.mp4, out/sheets/<이름>_sheet.jpg, out/check/<이름>_check.json, out/stills/<이름>_fNNNN.png
@@ -73,6 +73,9 @@ def cut_gate(cut_path, info, out, tag):
     print(f"  색종이가 붙는 시각을 엔진이 정한 건물 {col}/{n}(나타나는 건물 가운데), 붙는 조각 {notes.get('붙는_조각')}개, 색이 다 붙는 때 {notes.get('색이_다_붙는_초')}초")
     print(f"  붙이는 동작: {notes.get('붙이는_동작')}")
     print(f"  이름표 {notes.get('이름표')}, 바닥 색종이 {notes.get('바닥_칸')}장(그 가운데 조각으로 채우기로 놓이는 것 {notes.get('조각으로_채우는_바닥_색종이')}장)")
+    fl = notes.get("바닥에_표시한_건물") or []
+    if fl:
+        print(f"  세우지 않고 바닥에 표시한 건물 {len(fl)}채 {fl[:8]}{' …' if len(fl) > 8 else ''}")
     lo, sm = notes.get("자료에서_빼고_그리지_않은_건물") or [], notes.get("자료_바닥_면적의_85퍼센트보다_작게_놓인_건물") or 0
     if lo or sm:  # 자료를 만드는 단계에서 빼거나 줄인 건물을 드러낸다(보고에 그대로 적는다)
         print(f"  자료에서 빼고 그리지 않은 건물 {len(lo)}채 {lo[:8]}{' …' if len(lo) > 8 else ''}, 자료의 바닥 면적보다 작게(85% 미만) 놓인 건물 {sm}채")
@@ -192,6 +195,7 @@ def encode(frames_dir: Path, fps: float, mp4: Path):
 
 
 def sheet(pngs, fps: float, out: Path, cols=4, cell=(960, 540)):
+    # cell은 찍은 화면과 같은 가로세로 비여야 한다(main이 --size에서 셈해 넘긴다)
     from PIL import ImageDraw
     rows = (len(pngs) + cols - 1) // cols
     im = Image.new("RGB", (cols * cell[0], rows * cell[1]), "#000")
@@ -245,11 +249,15 @@ def main():
         if inner or errs:
             print("알린 문제:", inner, errs)
         frames = info["frames"]
-        if not cut_gate(cut, info, out, tag):  # 0.17.0
+        if not cut_gate(cut, info, out, tag):
             ctx.close(); browser.close()
             sys.exit(3)
 
         if a.still is not None:
+            bad = [n for n in a.still if not 0 <= n < info["frames"]]
+            if bad:  # 없는 프레임 번호는 찍지 않는다
+                ctx.close(); browser.close()
+                sys.exit(f"--still {bad}: 이 장면의 프레임은 0～{info['frames'] - 1}입니다")
             for n in a.still:
                 png = grab(page, n)
                 (out / "stills" / f"{tag}_f{n:04d}.png").write_bytes(png)
@@ -298,7 +306,7 @@ def main():
 
     mp4 = out / f"{tag}.mp4"
     probe = encode(fdir, a.fps, mp4)
-    sheet(kept, a.fps, out / "sheets" / f"{tag}_sheet.jpg")
+    sheet(kept, a.fps, out / "sheets" / f"{tag}_sheet.jpg", cell=(960, round(960 * size[1] / size[0])))
     hit_frames = [{"n": n, "hits": h} for n, h in enumerate(checks) if h]
     rep = {"scene": name, "flags": a.flags, "info": info, "ffprobe": probe, "shoot_s": shoot_s,
            "check": {"검사한 프레임": frames, "겹침이 나온 프레임": len(hit_frames), "내역": hit_frames[:60]},

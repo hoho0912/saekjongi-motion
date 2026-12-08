@@ -29,6 +29,9 @@ MAX_BYTES = 5 * 1024 * 1024
 
 PATTERNS = [
     ("이 컴퓨터의 경로", re.compile(r"/Users/|/home/|[Cc]:\\\\?Users")),
+    ("홈 폴더 경로", re.compile(r"~/\.claude|~/\.gemini|~/Work|/opt/homebrew")),
+    ("초안·임시 폴더 이름", re.compile(r"skill_draft|render_v\d")),
+    ("만든 쪽 표시", re.compile(r"Claude가 (정했|정함|정한|적은|가른|골라)|것은 Claude다")),
     ("세션 기록 파일", re.compile(r"\.jsonl\b")),
     ("세션 기록", re.compile(r"세션 기록")),
     ("지시대장", re.compile(r"지시대장")),
@@ -38,11 +41,13 @@ PATTERNS = [
     ("하심·하셨", re.compile(r"하심|하셨")),
     ("작업한 날짜(8자리)", re.compile(r"(?<!\d)20[2-9]\d[01]\d[0-3]\d(?!\d)")),
     ("작업한 날짜", re.compile(r"(?<!\d)20[2-9]\d-[01]\d-[0-3]\d(?!\d)")),
+    ("작업한 날짜(밑줄)", re.compile(r"(?<!\d)20[2-9]\d_[01]\d_[0-3]\d(?!\d)")),
 ]
 
 # (파일, 그 줄에 든 글자): 규칙 문장이나 값이어서 남기는 줄
 ALLOW = [
     ("SKILL.md", "그 말씀이 바란 것이 이 문서와 참고 문서에"),  # 사용자가 컷을 짚었을 때 원인을 가리는 규칙 문장
+    ("SKILL.md", "그 그림에서 Claude가 정한 것 몇 줄"),  # 이미지컷 검수 때 보내는 것을 정한 규칙 문장
     ("assets/engine/appear.js", "let s = q.seed ?? 20261207;"),  # 난수 시작값. 바꾸면 찍은 화소가 달라진다
 ]
 

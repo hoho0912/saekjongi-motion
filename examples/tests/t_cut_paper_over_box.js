@@ -1,4 +1,4 @@
-// t_cut_paper_over_box.js — 0.17.6 시험 장면(실제 장소가 아닌 시험 값). 앞모습 종이가 눕는 곳에 평지붕 상자. 바라는 결과: 찍기 전에 「앞모습 종이 p1가 눕는 곳에 접은 상자 bk가 있습니다」로 멈춘다
+// t_cut_paper_over_box.js — 시험 장면(실제 장소가 아닌 시험 값). 앞모습 종이가 눕는 곳에 평지붕 상자. 바라는 결과: 찍기 전에 「앞모습 종이 p1가 눕는 곳에 접은 상자 bk가 있습니다」로 멈춘다
 // 엔진(cut.js, appear.js)을 고친 뒤 이 폴더의 t_cut_*.js를 모두 찍어 본다: shoot.py <파일> --still 0 <가운데> <마지막>
 import { cut } from '/engine/cut.js';
 export default cut({ title: '앞모습 종이 뒤의 평지붕 상자', seconds: 9, scale: 1.6, source: '시험 값',

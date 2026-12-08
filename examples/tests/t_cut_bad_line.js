@@ -1,4 +1,4 @@
-// t_cut_bad_line.js — 0.18.0 시험 장면(잘못된 자료). 꺾은선 길에 폭(width)이 없다. 바라는 결과: 찍기 전에 멈춘다(「line에는 길의 폭 width(m)를 적습니다」).
+// t_cut_bad_line.js — 시험 장면(잘못된 자료). 꺾은선 길에 폭(width)이 없다. 바라는 결과: 찍기 전에 멈춘다(「line에는 길의 폭 width(m)를 적습니다」).
 import { cut } from '/engine/cut.js';
 export default cut({ title: '폭이 없는 길', seconds: 7, scale: 1.6, source: '시험 값',
   buildings: [{ id: 'a', x0: -10, x1: 10, zN: -8, zS: 6, h: 20, wall: '#d9c9a8' }],

@@ -24,7 +24,7 @@ const metalMat = (S, color, m) => {
 export const paperStage = (o = {}) => Object.assign({ boardColor: '#ffffff', tableColor: '#ffffff', key: 2.0, hemi: 1.95, fill: 0.35, keyPos: [330, 250, 330] }, o);
 // 색종이 색 목록: 종이나라 「같은색 단면색종이」 25색의 번호와 이름과 색 값.
 // 색 값은 종이나라 웹사이트 제품 쪽(jongienara.co.kr/product/view/PLAY/942) 상세 설명 그림의 「같은색 단면색종이 25가지 색 견본」에서 동그라미마다 뽑은 화소 값이다.
-// 24 금색과 25 은색은 실제로는 빛을 반사하는 종이지만, 이 엔진은 견본의 색 그대로 평평한 색으로 칠한다.
+// 24 금색과 25 은색은 실제로는 빛을 반사하는 종이지만, 옵션 없이 붙이면 견본의 색 그대로 평평한 색으로 칠하고, stick(…, { metal: true })로 붙이면 빛을 반사하게 칠한다.
 export const SAEK = {
   1: ['밝은빨강', '#e71b24'], 2: ['밝은주황', '#f1881d'], 3: ['진한노랑', '#ffc900'], 4: ['노랑', '#ffec00'], 5: ['연한녹연두', '#afcd33'],
   6: ['밝은초록', '#00a54e'], 7: ['청록', '#008a66'], 8: ['선명한파랑', '#0083cb'], 9: ['밝은남색', '#01509d'], 10: ['보라', '#6d2b8a'],
@@ -42,7 +42,7 @@ export const saekDiff = (h1, h2) => { const a = _lab(h1), b = _lab(h2); return M
 export const GALLAE = { '빨강': [1], '주황': [2, 13], '노랑': [3, 4, 15], '초록': [5, 6, 7], '파랑': [8, 9, 17, 18], '보라': [10, 11],
   '분홍': [16, 22, 23], '갈색': [12, 14], '무채색': [19, 20, 21], '금속': [24, 25] };
 export const gallaeOf = (n) => Object.keys(GALLAE).find((g) => GALLAE[g].includes(+n));
-// q가 없으면 25색 모두에서 고른다q.gallae: 그 갈래 안에서만, q.noMetal: 24 금색과 25 은색을 빼고 고른다
+// q가 없으면 25색 모두에서 고른다. q.gallae: 그 갈래 안에서만, q.noMetal: 24 금색과 25 은색을 빼고 고른다
 export const nearSaek = (hex, q) => {
   let keys = Object.keys(SAEK);
   if (q && q.gallae) { if (!GALLAE[q.gallae]) throw new Error(`nearSaek: 갈래 「${q.gallae}」가 없습니다`); keys = keys.filter((n) => GALLAE[q.gallae].includes(+n)); }
@@ -106,7 +106,7 @@ export function makeLayers(S, opt = {}) {
   const o = Object.assign({ TB: 0.6, TA: 0.2, GAP: 0.35, LAY: 1.9, plyGap: 0.1, white: '#ffffff', tab: '#ffffff', edge: '#ffffff',
     crease: ['#989698', 1.3, 0.9], darken: 0, tabInset: 3, tabMin: 0, window: PAL.INK, base: PAL.SAND, cut: { corner: 0.25, turn: 25 } }, opt);
   const dark = (c) => '#' + new THREE.Color(c).lerp(new THREE.Color('#000000'), o.darken).getHexString();
-  // 접힌 선을 줄로 그리지 않는다(crease 값은 받기만 하고 쓰지 않는다). 대신 카드에 붙인 부분과 세운 종이 사이를 꺾인 띠로 잇는다(bendStrips)
+  // 접힌 선을 줄로 그리지 않는다(crease의 색은 막대 rod의 양 끝 접힌 선에만 쓴다). 대신 카드에 붙인 부분과 세운 종이 사이를 꺾인 띠로 잇는다(bendStrips)
   // 꺾인 곳: 붙인 부분의 끝에서 종이 밑변까지, 종이 안쪽 면을 따라 이어지는 곡선 위에 좁은 띠 n장을 놓는다. 띠의 두께는 꺾이는 바깥쪽으로 쌓는다.
   // 곡선은 붙인 부분의 윗면 끝(접힌 선에서 g만큼 떨어진 곳, 높이 0.55, 접힌 선 쪽을 향함)과 종이 안쪽 면의 밑변(종이가 뻗는 쪽을 향함)을 잇는 3차 곡선이다.
   // 섰을 때는 꺾인 곳이 반지름 r인 1/4 원에 가깝고(back, front는 종이를 raise만큼 올려 그 틈을 만든다), 누웠을 때는 붙인 부분에서 종이까지 비탈로 이어진다.
@@ -226,7 +226,7 @@ export function makeLayers(S, opt = {}) {
     const L = back(name, mirror([...(d.pre || [[bw + 0.9, 0]]), ...roofRight(r1m, bw + 0.9), [w2 + 0.9, r1m.topc[5][1]], ...roofRight(r2m, w2 + 0.9)]), zh, level);
     (d.podium || []).forEach(([hw, y0, h], i) => L.add(`podium${i}`, rect(2 * hw, h, -hw, y0), C.stone));
     L.add('base', rect(2 * bw, k(3.6), -bw, b0 + 0.9), C.stone);
-    // 문을 먼저 붙이고 기둥을 문 가장자리 위에 한 장 더 겹쳐 붙인다(0.6mm씩). 2층의 띠도 벽 윗변 위에 겹쳐 붙인다(0.6mm). 0.6.0
+    // 문을 먼저 붙이고 기둥을 문 가장자리 위에 한 장 더 겹쳐 붙인다(0.6mm씩). 2층의 띠도 벽 윗변 위에 겹쳐 붙인다(0.6mm).
     for (let i = 0; i + 1 < d.cols.length; i++) { const a = k(d.cols[i]) + k(1.5) - 0.6, b = k(d.cols[i + 1]) - k(1.5) + 0.6; L.add(`door${i}`, rect(b - a, k(10.4), a, b0 + 0.9 + k(3.8)), C.brown); }
     d.cols.forEach((cx, i) => L.add(`col${i}`, rect(k(3), k(12.4), k(cx) - k(1.5), b0 + 0.9 + k(3.8)), C.red, 2));
     L.add('band1', rect(2 * bw - 2, k(2.4), -bw + 1, b0 + k(19.2)), C.teal).add('roof1', roofPoly(r1), C.slate)
@@ -537,7 +537,7 @@ export function makeLayers(S, opt = {}) {
   };
   // ---- 상자 위에 맞배(type 'gable')·팔작(type 'hipgable') 지붕을 접어 얹는다. fboxRoof(우진각)와 같은 자리·같은 값 이름을 쓰고, 지붕 종이는 윗면에 붙어 움직인다(liftTop, sink, 거꾸로 돌리기).
   // 맞배: 긴 비탈 2장 + 박공 세모 2장(벽 위). 팔작: 긴 비탈 아래쪽(아랫변이 긴 네모)·위쪽(네모) 4장 + 짧은 쪽 비탈(아랫변이 긴 네모) 2장 + 합각 세모 2장. 용마루는 상자의 긴 쪽. q: h 용마루 높이, eave 처마 길이, kh 팔작에서 합각이 시작하는 높이의 비(기본 0.45), gable 세모 색, bed, tile, rows, tw
-  // 팔작의 짧은 쪽 비탈은 긴 비탈과 같은 기울기로 두었다(Claude가 정함)
+  // 팔작의 짧은 쪽 비탈은 긴 비탈과 같은 기울기로 두었다(시작값)
   const fboxRoof2 = (B, name, q = {}) => {
     const type = q.type || 'gable', e = q.eave ?? 1.5, h = q.h ?? B.H * 0.5, g = q.gap ?? 1.0, rows = q.rows ?? 3, tw = q.tw ?? 4, kh = q.kh ?? 0.45;
     const yE = new THREE.Vector3().setFromMatrixPosition(B.M0.top).y + o.TB + (q.lift ?? 0.9), long = B.w >= B.depth, zc = B.zF - B.depth / 2;
@@ -599,7 +599,7 @@ export function reach(P, C, len, lo = 0, hi = 90) {
 // 점 p(로컬 좌표 [u, v, w])가 행렬 M으로 놓였을 때의 자리
 export const at = (M, p) => new THREE.Vector3(...p).applyMatrix4(M);
 
-// ------------------------------------------------ 이름표. 경복궁 편의 공통 파일 kit8.js에 있던 함수 5개를 옮겼다(짜임과 값은 그대로, 색만 이 파일의 색 목록에서 가져온다).
+// ------------------------------------------------ 이름표. 함수 5개. 색은 이 파일의 색 목록에서 가져온다.
 // 흰 받침 종이에 검정 색종이(21번)로 오린 글자를 붙인다. 글자는 S.letters·S.traceText(pm.js)가 서체를 윤곽으로 따서 조각으로 만든다. 글자는 그 컷 원고의 낱말 그대로 준다.
 // 놓는 곳과 고르는 법은 참고 문서 「화면 규칙」의 「이름표」. 표본은 examples/devices/n01_name_tags.js. 글자 크기(size, mm), 받침 여백(pad), 놓는 곳은 값이다.
 const TAG_INK = SAEK[21][1], TAG_BASE = SAEK[19][1];

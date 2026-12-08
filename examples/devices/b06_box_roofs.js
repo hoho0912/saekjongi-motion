@@ -4,7 +4,7 @@ import { makeLayers, paperStage, saek, boxSlots } from '/engine/layers.js';
 const STONE = saek(20), DARK = saek(21), WOOD = saek(12), SAND = saek(16), SKY = saek(17);
 const BX = [['u', -72, 34, 22], ['g', -28, 28, 20], ['p', 18, 36, 24], ['gd', 58, 16, 30], ['pd', 86, 18, 30], ['gs', 104, 6, 8]];   // 이름, 가운데 x, 너비, 깊이(벽 높이 12). gd·pd는 깊이가 너비보다 커서 용마루가 앞뒤로 놓인다, gs는 장면에서 쓰는 가장 작은 기와집 크기
 const slots = BX.map(([, cx, w, d]) => boxSlots(cx, 18, w, d));
-export default { title: '지붕 3가지', duration: 4.5, stage: paperStage({ W: 250, D: 110, tableColor: SKY, holes: slots.flatMap((s) => s.holes), isles: slots.flatMap((s) => s.isles) }),
+export default { title: '지붕 3가지', duration: 4.5, stage: paperStage({ W: 250, D: 110, holes: slots.flatMap((s) => s.holes), isles: slots.flatMap((s) => s.isles) }),
   cameras: [{ fov: 16, az: 14, el: 26, dist: 600, target: [16, 10, 4] }], shotAt: () => 0,
   build(S) { const LY = makeLayers(S), B = {};
     for (const [k, cx, w, d] of BX) { const b = (B[k] = LY.fbox(k, cx, 18, w, d, 12, { top: 'fly' }));

@@ -1,4 +1,4 @@
-// n01_name_tags.js — 이름표 5가지(3초), 0.13.0
+// n01_name_tags.js — 이름표 5가지(3초)
 // 엔진 layers.js의 이름표 함수 5개를 한 카드에 둔 표본이다: 세우는 이름표(nameTag), 바닥에 붙인 이름표(groundTag), 접은 상자의 지붕 위(boxTag),
 // 바닥에 붙인 색종이 위(tagOn), 일어나는 건물 종이의 앞면(tagOnL). 건물과 낱말은 실제 장소가 아닌 시험 화면이다.
 import { smooth, seg, rect } from '/engine/pm.js';

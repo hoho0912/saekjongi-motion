@@ -1,4 +1,4 @@
-// 겹침 검사 확인용: 일부러 뚫리게 놓은 조각 3쌍과 뚫리지 않게 놓은 1쌍. 영상으로 쓰지 않는다.
+// 겹침 검사 확인용: 일부러 뚫리게 놓은 조각 4쌍과 뚫리지 않게 띄워 놓은 2쌍. 영상으로 쓰지 않는다.
 import { V, X, Y, Z, frame, hinge, flat, rect } from '/engine/pm.js';
 export default {
   title: '겹침 검사 확인', duration: 0.2,
