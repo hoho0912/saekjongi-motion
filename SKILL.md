@@ -1,6 +1,6 @@
 ---
 name: saekjongi-motion
-description: 흰 카드 위에 흰 종이를 오려 세우거나 접고, 색은 얇은 단면 색종이(종이나라 25색)를 가위로 오려 겹쳐 붙여서 넣는 짧은 종이 팝업 컷을 코드(three.js)로 만든다. 장면 파일에는 그곳에 있는 것(건물의 크기와 색, 바닥, 작은 종이, 이름, 카메라)만 자료로 적고, 건물을 접은 상자로 만들지 앞모습 종이로 세울지, 겉면의 색종이 조각, 흰 종이로 나타난 뒤 색종이가 붙어서 색이 들어가는 차례와 붙이는 동작, 이름표를 놓는 방식, 바닥 덮기, 없어지는 움직임은 엔진(cut.js)이 정한다. 실제 건물과 거리를 자료에서 옮기고 건물 사이의 비례를 지킨다. 건축 모형이 아니라 색종이를 오려 붙인 그림이다. 부르는 때 — 길가나 블록에 늘어선 건물이 나타나는 컷, 궁궐처럼 앞뒤로 놓인 건물, 같은 곳의 옛 건물이 없어지고 지금 건물이 나타나는 컷, 건물과 바닥과 사람이 함께 나오는 컷, 「색종이를 붙인 종이로 건물을 보여 주는 컷」을 만들거나 고칠 때. 부르지 않는 때 — 책을 펼치거나 세우는 장면(popup-stage-book), 지도 위를 카메라가 길게 지나가는 장면(popup-map), 인쇄한 카드와 좁은 초점으로 미니어처처럼 찍는 장면(paper-miniature-video, papercraft), 사진이나 도면을 그대로 보여 주는 장면, 실제로 접어 만드는 도안.
+description: Makes short animations of buildings and streets as white paper models covered with cut-and-glued Korean colored paper (saekjongi), rendered to video with three.js code. Use when the user asks, in any language, for a colored-paper, cut-paper or paper pop-up video of real or fictional buildings, such as a street, hanok village or palace appearing piece by piece, or an old building giving way to a new one. Reply in the user's language. 흰 종이로 만든 건물에 종이나라 25색 색종이를 오려 붙여 색을 넣는 짧은 종이 팝업 컷을 코드(three.js)로 만든다. 부르는 때 — 길가나 블록에 늘어선 건물, 궁궐과 한옥, 같은 곳의 옛 건물이 없어지고 지금 건물이 나타나는 컷, 「색종이를 붙인 종이로 건물을 보여 주는 컷」을 만들거나 고칠 때. 부르지 않는 때(not for) — 책을 펼치거나 세우는 장면(popup-stage-book), 지도 위를 카메라가 길게 지나가는 장면(popup-map), 인쇄한 카드와 좁은 초점의 미니어처(paper-miniature-video, papercraft), 사진이나 도면을 그대로 보여 주는 장면, 실제로 접어 만드는 도안.
 metadata:
   version: "0.20.1"
 ---
@@ -142,7 +142,7 @@ export default cut({ title: '컷 이름', seconds: 9, scale: 1.2,
 | `examples/tests/t_plan_*.js` | 평면(`plan`) 건물 시험 장면 7개: 돌린 건물과 그 옆의 네모 상자(`t_plan_rot.js`), ㄱ자·ㄷ자·안뜰이 있는 평면(`t_plan_shapes.js`), 각도가 다른 건물이 맞닿은 줄과 기와지붕(`t_plan_touch.js`), 없어지고 서는 평면 건물(`t_plan_gone.js`), 앞모습 종이와 행각 옆의 평면 건물(`t_plan_near_old.js`), 길 구역 안으로 들어오거나 구역 끝에 붙은 평면 건물(`t_plan_zone.js`), 기와 바탕이 많은 높은 한옥(`t_plan_roofbeds.js`). 파일마다 머리 주석에 바라는 결과가 있다 |
 | `examples/`의 나머지 | `cut.js`를 쓰기 전 방식의 본보기와 장치 표본. 엔진을 고칠 때 만드는 법을 본다. 새 컷의 장면 파일을 이 모양으로 쓰지 않는다 |
 | `records/version-history.md`, `records/test-log.md`, `records/body-0.16.0.md` | 판마다 바뀐 것, 찍어 확인한 것, 앞 방식의 본문. 올리지 않는다(이 컴퓨터에만 있다). 새 컷을 만들 때는 읽지 않는다 |
-| `README.md` | 처음 보는 사람에게 이 스킬을 소개하는 글: 좋은 점, 다른 스킬과 비교, 설치, 쓰는 법, 안 되는 것 |
+| `README.md`, `README.ko.md` | 처음 보는 사람에게 이 스킬을 소개하는 글(영어, 한국어. 한쪽을 고치면 다른 쪽도 고친다): 좋은 점, 다른 스킬과 비교, 설치, 쓰는 법, 안 되는 것 |
 | `docs/` | `README.md`에 넣은 그림, 엔진을 고치거나 올릴 때 보는 `maintaining.md` |
 | `requirements.txt`, `package.json`, `.gitignore` | 파이썬 설치물, three.js 판, 올리지 않는 파일 |
 | `local.json` | 이 컴퓨터에서 이미 만든 편 폴더의 경로. 올리지 않는다 |
