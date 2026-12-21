@@ -12,8 +12,8 @@
 //      윗면이나 지붕이 위에서 내려오는 길, 조각이 모여드는 길, 다 만든 건물이 통째로 내려오는 길은 이 파일에 없다
 //   ⑤ 이름표를 놓는 방식 — 끝 카메라의 높이각과 건물의 종류에서 정한다. 이름표는 그 건물의 색이 다 붙을 무렵 함께 나타나고(세우는 이름표는 앞으로 누워 있다가 일어나고, 바닥 이름표는 놓인다),
 //      없어지는 건물의 이름표는 그 건물과 함께 없어진다(참고 문서 「화면 규칙」의 「이름표」 나타나는 때)
-//   ⑥ 바닥 — 자료의 구역은 색종이 여러 장으로 이어 붙이고, 남은 빈 곳도 색종이 칸으로 덮는다(타서 또는 흩어져 없어지는 건물의 터도 덮는다). 건물이 나타나는 컷에서는 구역의 색종이가 조각으로 채우기로 놓인다
-//   ⑦ 없어지는 건물(gone, 모두 접은 상자) — 불탐은 타서 없어지기, 그 터에 다음 건물이 서면 흩어져 없어지기, 그 밖은 붙인 색종이를 뗀 뒤 카드의 칼집으로 내려보내기(지붕을 얹은 상자는 내려보내기 전에 윗면 떼어 올리기로 지붕을 들어 올린다)
+//   ⑥ 바닥 — 자료의 구역은 색종이 여러 장으로 이어 붙이고, 남은 빈 곳도 색종이 칸으로 덮는다(타거나 흩어지거나 모양 그대로 내려가는 건물의 터도 덮는다). 건물이 나타나는 컷에서는 구역의 색종이가 조각으로 채우기로 놓인다
+//   ⑦ 없어지는 건물(gone, 모두 접은 상자) — 장면 파일이 gone.how·untilHow로 고른 방식. 고르지 않으면 불탐은 타서 없어지기, 그 터에 다음 건물이 서면 모양과 색 그대로 카드 속으로 내려가기, 그 밖은 붙인 색종이를 뗀 뒤 카드의 칼집으로 내려보내기(지붕을 얹은 상자는 내려보내기 전에 윗면 떼어 올리기로 지붕을 들어 올린다)
 //   ⑧ 카메라 — 건물이 나타나는 컷에서는 처음 카메라가 가까운 건물(from의 target에 가장 가까운 건물)에 색이 다 붙을 때까지(컷 길이의 40% 안) 가까이 머물다가 mid를 거쳐 to로 물러난다. 바뀌는 컷은 처음부터 움직인다
 //   ⑨ 벽 색을 받지 못한 건물 — 하양(19번) 색종이
 //   ⑩ 꺾은선 길(ground의 line, width) — 폭이 roadMin(4m) 이상인 길만 길을 따라 오린 색종이 띠로 바닥에 붙인다. 건물 터·네모 구역·이름표에서 끊고, 엇갈리는 길은 먼저 놓은 길의 가장자리에서 맞닿는다
@@ -49,11 +49,16 @@ export const DEF = { touch: 0.5,          // 이웃 건물과 맞닿았다고 �
   plain: ['#ffffff'], glass: '#33393c', walk: '#d9d5cc' };
 
 const KEYS = { top: ['title', 'seconds', 'scale', 'source', 'eras', 'buildings', 'rows', 'ground', 'props', 'camera', 'values', 'left_out'], camera: ['from', 'mid', 'to'], cam: ['fov', 'az', 'el', 'dist', 'target'],
-  row: ['id', 'kind', 'x0', 'x1', 'zN', 'zS', 'h', 'wall', 'wallName', 'roof', 'name', 'era', 'until'],
-  building: ['id', 'x0', 'x1', 'zN', 'zS', 'plan', 'h', 'roof', 'roofColor', 'tower', 'wall', 'wallName', 'glass', 'shop', 'name', 'label', 'west', 'east', 'passage', 'replaced', 'gone', 'after', 'era', 'until', 'untilWhy', 'bays', 'note', 'area', 'flat'],
+  row: ['id', 'kind', 'x0', 'x1', 'zN', 'zS', 'h', 'wall', 'wallName', 'roof', 'name', 'era', 'until', 'untilHow'],
+  building: ['id', 'x0', 'x1', 'zN', 'zS', 'plan', 'h', 'roof', 'roofColor', 'tower', 'wall', 'wallName', 'glass', 'shop', 'name', 'label', 'west', 'east', 'passage', 'replaced', 'gone', 'after', 'era', 'until', 'untilWhy', 'untilHow', 'bays', 'note', 'area', 'flat'],
   tower: ['w', 'd', 'h', 'dome', 'clock', 'roofColor'],
   ground: ['kind', 'x0', 'x1', 'zN', 'zS', 'line', 'width', 'color', 'colorName', 'label', 'era', 'until'], prop: ['kind', 'x', 'z', 'color', 'size', 'era', 'until'] };
 const ROOFS = ['flat', 'hip', 'gable', 'hipgable', 'hall2'], SIDES = ['building', 'row', 'road', 'yard', 'water'], GKIND = ['road', 'walk', 'yard', 'grass', 'water'], PKIND = ['tree', 'car', 'person'];
+// 건물이 없어지는 방식. 장면 파일이 고르면(gone.how, untilHow) 그것, 고르지 않으면 까닭으로 정한다: 불탄 건물은 타기, 그 터에 다음 건물이 서면 내려가기, 그 밖은 떼기
+//   타기 탄 구멍이 번져 없어진다 / 떼기 붙인 색종이를 뗀 뒤 흰 상자가 카드의 칼집으로 내려간다 / 흩어지기 조각이 사방으로 날아간다 / 내려가기 모양과 색 그대로 카드 속으로 내려간다
+//   흩어지기는 여러 채에 한꺼번에 쓰면 건물이 폭파되는 것으로 보이므로 장면 파일이 골랐을 때만 쓴다
+const HOWS = ['타기', '떼기', '흩어지기', '내려가기'];
+const howOf = (how, why, next) => how || (/불|탐|화재/.test(why || '') ? '타기' : next ? '내려가기' : '떼기');
 const fail = (m) => { throw new Error(`cut.js: ${m}`); };
 const isHex = (c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c), num = (v) => typeof v === 'number' && Number.isFinite(v);
 const only = (o, keys, what) => { for (const k of Object.keys(o)) if (!keys.includes(k)) fail(`${what}에 모르는 칸 「${k}」가 있습니다. 쓸 수 있는 칸: ${keys.join(', ')}. 만드는 법과 움직임은 장면 파일에 적지 않습니다(엔진에 없는 것이 필요하면 엔진에 더합니다)`); };
@@ -70,6 +75,7 @@ function validate(d) {
     if (!(Array.isArray(d.eras) && d.eras.length >= 2 && d.eras.every((e) => typeof e === 'string' && e.length > 0) && new Set(d.eras).size === d.eras.length)) fail('eras는 시기 이름 2개 이상의 목록입니다');
   }
   const checkEra = (o, what) => {
+    if (o.untilHow !== undefined && (o.until === undefined || !HOWS.includes(o.untilHow))) fail(`${what}: untilHow(없어지는 방식)는 until과 함께 ${HOWS.join(', ')} 가운데 하나로 적습니다`);
     if (o.era !== undefined || o.until !== undefined || o.untilWhy !== undefined) {
       if (!d.eras) fail(`${what}: era·until을 쓰려면 맨 위에 eras 목록을 적습니다`);
       if (o.era !== undefined && !d.eras.includes(o.era)) fail(`${what}: era 「${o.era}」가 eras에 없습니다`);
@@ -104,7 +110,9 @@ function validate(d) {
     if (d.eras && (b.gone || b.after !== undefined)) fail(`건물 ${b.id}: eras를 쓰는 컷에서는 gone·after 대신 era·until로 적습니다`);
     for (const k of ['west', 'east']) if (b[k] !== undefined && !SIDES.includes(b[k])) fail(`건물 ${b.id}: ${k}는 ${SIDES.join(', ')} 가운데 하나입니다(그 옆에 있는 것)`);
     if (b.gone !== undefined && !(b.gone && num(b.gone.at) && typeof b.gone.why === 'string')) fail(`건물 ${b.id}: gone은 { at: 없어지기 시작하는 초, why: '헐림' 또는 '불탐' }입니다`);
-    if (b.gone) { const len = /불|탐|화재/.test(b.gone.why) ? 2.2 : d.buildings.some((o) => String(o.after) === String(b.id)) ? 1.6 : b.roof && b.roof !== 'flat' ? 2.7 : 2.2;
+    if (b.gone && b.gone.how !== undefined && !HOWS.includes(b.gone.how)) fail(`건물 ${b.id}: gone.how(없어지는 방식)는 ${HOWS.join(', ')} 가운데 하나입니다`);
+    if (b.gone) { const nx = d.buildings.some((o) => String(o.after) === String(b.id)), hw = howOf(b.gone.how, b.gone.why, nx), len = hw === '타기' ? 2.2 : hw === '떼기' ? (b.roof && b.roof !== 'flat' ? 2.7 : 2.2) : 1.6;
+      if (nx && hw === '떼기') fail(`건물 ${b.id}: 그 터에 다음 건물이 서면 칼집이 겹쳐 gone.how에 떼기를 쓸 수 없습니다. 내려가기, 흩어지기, 타기 가운데 고릅니다(eras 컷에서는 떼기도 됩니다)`);
       if (b.gone.at + len > d.seconds) fail(`건물 ${b.id}: gone.at(${b.gone.at}초)에서 없어지는 데 ${len}초가 걸립니다. seconds를 늘리거나 at을 앞당깁니다`); }
     if (b.wallName !== undefined && !GALLAE[b.wallName]) fail(`건물 ${b.id}: wallName은 ${Object.keys(GALLAE).join(', ')} 가운데 하나입니다`);
     for (const k of ['name', 'label', 'note']) if (b[k] !== undefined && typeof b[k] !== 'string') fail(`건물 ${b.id}: ${k}는 글자로 적습니다`);
@@ -125,7 +133,7 @@ function validate(d) {
     for (const k of ['x0', 'x1', 'zN', 'zS', 'h']) if (!num(r[k])) fail(`행각·담장 ${r.id}: ${k}(m)가 없습니다`); if (!(r.x1 > r.x0 && r.zS > r.zN && r.h > 0)) fail(`행각·담장 ${r.id}: x0 < x1, zN < zS, h > 0이어야 합니다`);
     for (const k of ['wall', 'roof']) if (r[k] !== undefined && !isHex(r[k])) fail(`행각·담장 ${r.id}: ${k}는 #rrggbb입니다`);
     if (r.wallName !== undefined && !GALLAE[r.wallName]) fail(`행각·담장 ${r.id}: wallName은 ${Object.keys(GALLAE).join(', ')} 가운데 하나입니다`);
-    checkEra(r, `행각·담장 ${r.id}`);
+    checkEra(r, `행각·담장 ${r.id}`); if (r.untilHow === '떼기') fail(`행각·담장 ${r.id}: untilHow는 타기, 흩어지기, 내려가기 가운데 하나입니다(떼기는 접은 상자에만 씁니다)`);
     if (r.era !== undefined && d.eras.indexOf(r.era) > 0) fail(`행각·담장 ${r.id}: 새로 서는 행각·담장은 엔진에 아직 없습니다(처음 시기부터 서 있고 until로 없어질 수 있습니다)`); }
   for (const g of d.ground || []) { only(g, KEYS.ground, '바닥 구역'); if (!GKIND.includes(g.kind)) fail(`바닥 구역의 kind는 ${GKIND.join(', ')} 가운데 하나입니다`);
     if (g.line !== undefined) {   // 꺾은선 길. line [[x, z], …](m), width(m)
@@ -271,7 +279,7 @@ export function cut(def) {
     const nR = b.roofColor ? nearSaek(b.roofColor, { noMetal: true }) : null;
     const C = { wall: saek(nW), glass: saek(nG), shop: b.shop ? saek(nearSaek(b.shop, { noMetal: true })) : null, roof: nR ? saek(nR) : null, roofBed: nR === 21 ? saek(20) : saek(21) };
     return Object.assign(r, { b, id: String(b.id), k: `b${b.id}`, w, d, H, Htop, cx: (r.x0 + r.x1) / 2, roof, box, why: why || '양 옆면이 이웃 건물에 맞닿았다', rows, cols, kind, C, ei, ui, hasUntil,
-      appears: ERAS ? true : (!change || b.after !== undefined), sinks: !!b.gone && !succ(b) && !/불|탐|화재/.test(b.gone.why) }); });
+      appears: ERAS ? true : (!change || b.after !== undefined), how: b.gone ? howOf(b.gone.how, b.gone.why, succ(b)) : null, sinks: !!b.gone && howOf(b.gone.how, b.gone.why, succ(b)) === '떼기' }); });
   // 네모 부분의 변이 이웃 부분과 일부만 맞닿으면, 맞닿은 곳과 아닌 곳의 경계에서 그 부분을 둘로 나눈다. 그러면 변마다 다 맞닿았거나 다 바깥이어서,
   //   이웃과 떼려고 바깥 변을 옮겨도 같은 건물 안에 틈이 생기지 않는다
   function splitShared(parts) { let P = parts.slice();
@@ -292,7 +300,7 @@ export function cut(def) {
   // 이웃과 떼기: 평면 상자의 네모 부분의 바깥 변마다 0.5mm 간격으로 짚어 다른 건물까지의 거리를 재고, planGap(기존 네모 상자·앞모습 종이·행각·담장과는 2.65mm)보다 가까우면 그 변을 안으로 옮긴다.
   //   평면 상자 둘은 모자란 거리를 반씩 나눠 옮긴다. 한 부분은 벽 두 장이 설 1.6mm를 남기고(그 폭에서 1.6mm를 뺀 것의 반까지) 옮긴다
   // 행각·담장의 네모(mm). 처음부터 서 있으므로 평면 상자의 변 떼기, 벽 색종이, 처마, 이름표 빈 곳, 앞모습 종이가 눕는 곳을 볼 때 건물과 함께 본다
-  const RR = R0.map((r) => Object.assign(mm(r), { row: true, id: String(r.id), r, ei: eiOf(r), ui: uiOf(r), hasUntil: !!(ERAS && uiOf(r) < ERAS.length - 1) }));
+  const RR = R0.map((r) => Object.assign(mm(r), { row: true, id: String(r.id), r, ei: eiOf(r), ui: uiOf(r), hasUntil: !!(ERAS && uiOf(r) < ERAS.length - 1), how: r.untilHow || '내려가기' }));
   const PG = G.filter((g) => g.plan), sideOf = (r, sd) => (sd === 'x0' ? [[r.x0, r.z0], [r.x0, r.z1]] : sd === 'x1' ? [[r.x1, r.z0], [r.x1, r.z1]] : sd === 'z0' ? [[r.x0, r.z0], [r.x1, r.z0]] : [[r.x0, r.z1], [r.x1, r.z1]]);
   const inRect = (r, x, z) => x > r.x0 - 0.01 && x < r.x1 + 0.01 && z > r.z0 - 0.01 && z < r.z1 + 0.01;
   // 앞 건물이 없어진 터에 서는 건물(after)이나 서로 다른 시기에만 서 있는 건물은 한 화면에 함께 서지 않으므로 서로 떼지 않는다
@@ -350,7 +358,7 @@ export function cut(def) {
     const Fg = F0.map((fb) => Object.assign(mm(fb), { ei: eiOf(fb), plan: fb.plan ? { world: [fb.plan.map(([x, z]) => [(x - mx) * K, (z - mz) * K])] } : null }));
     for (const g of G) if (g.hasUntil) {
       g.eraSucc = !!g.b.replaced || G.some((o) => o.ei > g.ui && fpHit(g, o, 3.0)) || Fg.some((fo) => fo.ei > g.ui && fpHit(g, fo, 3.0));
-      g.sinks = !g.eraSucc && !/불|탐|화재/.test(g.b.untilWhy || '');
+      g.how = howOf(g.b.untilHow, g.b.untilWhy, g.eraSucc); g.sinks = g.how === '떼기';
       if (g.eraSucc && g.why === '이 컷에서 없어진다') g.why = '없어진 뒤 그 터에 다른 건물이 선다';
     }
   }
@@ -390,7 +398,7 @@ export function cut(def) {
   const slitRects = ERAS ? slitsFor(boxes).rects : [];
   const slots = ERAS ? [] : boxes.filter((g) => g.appears || g.sinks).map((g) => (g.plan ? planSlots(g) : boxSlots(g.cx, g.zS, g.w, g.d)));   // 칼집은 올라오거나 내려가는 상자에만 낸다(eras에서는 올라오거나 내려가는 시간 구간에만 그 상자들의 칼집 판을 켠다)
   // ④ 나타나는 차례(카메라가 머무는 시간도 이 차례에서 셈하므로 build 밖에서 정한다)
-  const need = DUR.rise + DUR.gap + DUR.color + Q.tail, t0 = 0.4, goneLen = (b) => (/불|탐|화재/.test(b.gone.why) ? 2.2 : succ(b) ? 1.6 : 2.2);
+  const need = DUR.rise + DUR.gap + DUR.color + Q.tail, t0 = 0.4, goneLen = (b) => (['타기', '떼기'].includes(howOf(b.gone.how, b.gone.why, succ(b))) ? 2.2 : 1.6);
   const ft = def.camera.from.target, near = (g) => Math.hypot(g.cx - ft[0], (g.zN + g.zS) / 2 - ft[2]);
   // 높은 건물(① 「아래부터 쌓아 붙이기」와 같은 조건: 그 컷 높이의 가운데 값의 tallRatio배 이상)을 나중에 두고, 같은 갈래 안에서는 처음 카메라가 보는 곳에 가까운 건물부터.
   const tall = (g) => (g.b.h >= Q.tallRatio * med ? 1 : 0);
@@ -403,7 +411,7 @@ export function cut(def) {
     if (p.tab < TABMIN) fail(`앞모습 종이 ${p.id}의 접힌 선에서 ${gap.toFixed(1)}mm 앞에 다른 앞모습 종이의 접힌 선이 있습니다. 카드에 붙일 곳(${TABMIN}mm 이상)이 남지 않습니다. scale을 키웁니다`); }
   const ps = [], bs = [], eraSchedule = [], eraRiseAt = [], eraGoneAt = [0];
   if (ERAS) {
-    const needE = DUR.rise + DUR.gap + DUR.color, gDur = (x) => (x.row ? 1.6 : /불|탐|화재/.test(x.b.untilWhy || '') ? 2.2 : x.eraSucc ? 1.6 : 2.7);
+    const needE = DUR.rise + DUR.gap + DUR.color, gDur = (x) => (x.how === '타기' ? 2.2 : x.how === '떼기' ? 2.7 : 1.6);
     const meta = ERAS.map((nm, e) => {
       const ge = [...G, ...RR].filter((x) => x.hasUntil && x.ui === e - 1), dSpan = e > 0 && ge.length ? Math.max(...ge.map(gDur)) + 0.25 : 0;
       const pe = papers.filter((g) => g.ei === e).sort((a, b) => b.level - a.level || a.x0 - b.x0);
@@ -446,11 +454,11 @@ export function cut(def) {
       if (g.at + need > def.seconds) fail(`건물 ${g.id}: 앞 건물 ${o.id}가 없어진 뒤(${g.at.toFixed(1)}초) 색이 다 붙으려면 seconds가 ${(g.at + need).toFixed(1)}초 이상이어야 합니다`); }
   }
   const tIn = (ei) => (ERAS && ei > 0 ? eraRiseAt[ei] : 0), tOut = (ui) => (ERAS && ui < ERAS.length - 1 ? eraGoneAt[ui + 1] : Infinity);
-  const goneEnd = (o) => (o.hasUntil ? o.goneAt + (/불|탐|화재/.test(o.b.untilWhy || '') ? 2.2 : o.eraSucc ? 1.6 : 2.72) : Infinity);
+  const goneEnd = (o) => (o.hasUntil ? o.goneAt + (o.how === '타기' ? 2.2 : o.how === '떼기' ? 2.72 : 1.6) : Infinity);
   const colorEnd = (g) => g.at + (g.box ? DUR.rise : DUR.stand) + DUR.gap + DUR.color;
   // 앞모습 종이가 누워 있는 동안 그곳에 상자가 있으면(지붕을 얹었든 아니든) 누운 종이가 상자(칼집 안에 있는 동안은 카드 위에 놓인 윗면)를 뚫는다.
   //   그 종이가 나타나기 전에 타서·흩어져 없어지거나 지붕째 떼어 올려진 뒤 칼집으로 내려간 상자는 세지 않는다(평지붕 상자는 내려간 뒤에도 윗면이 터 위에 남는다)
-  const goneBy = (o) => (o.hasUntil ? o.goneAt + (/불|탐|화재/.test(o.b.untilWhy || '') ? 2.2 : o.eraSucc ? 1.6 : 2.7) : o.b.gone ? o.b.gone.at + (/불|탐|화재/.test(o.b.gone.why) ? 2.2 : succ(o.b) ? 1.6 : o.roof !== 'flat' ? 2.7 : Infinity) : Infinity);
+  const goneBy = (o) => (o.hasUntil ? o.goneAt + (o.how === '타기' ? 2.2 : o.how === '떼기' ? 2.7 : 1.6) : o.b.gone ? o.b.gone.at + (o.how === '타기' ? 2.2 : o.how !== '떼기' ? 1.6 : o.roof !== 'flat' ? 2.7 : Infinity) : Infinity);
   for (const p of papers.filter((g) => g.appears)) { const z0 = p.zS - p.H - 2, inBox = (o) => o.x1 > p.x0 && o.x0 < p.x1 && o.zS > z0 && o.zN < p.zS;
     // 평면 상자는 둘레 네모가 아니라 평면으로 본다(ㄱ자의 빈 안쪽으로 눕는 종이는 닿지 않는다): 눕는 곳을 0.5mm 간격으로 짚어 평면에서 0.3mm 안(칼집)에 드는 점이 있는지
     const inPlan = (o) => { for (let x = p.x0; x <= p.x1; x += 0.5) for (let z = z0; z <= p.zS; z += 0.5) if (ringsDist(o.plan.world, x, z) < 0.3) return true; return false; };
@@ -726,7 +734,7 @@ export function cut(def) {
         if (!c) { c = first; window.__pm.warnings.push(`길 이름표 「${l.g.label}」가 끝 카메라에서 건물에 가리고, 길 위에 가리지 않는 곳이 없습니다. camera.to의 el을 높입니다`); } }
       const tr = groundTag(S, LY, `l${l.i}_tg`, l.g.label, c[0], c[1], { size: Q.tagSize, y: 1.5 });
       lateTag(`l${l.i}_tg`, tr, ERAS && l.ei > 0 ? eraRiseAt[l.ei] + 0.4 : -1, tOut(l.ui)); tagSpans.push({ r: tr, t0: tIn(l.ei), t1: tOut(l.ui) }); }
-    // 타서 또는 흩어져 없어지는 건물(칼집이 없는 상자)의 터에도 바닥 칸을 깐다(상자 벽은 카드 위 0.65mm에 서 있어 그 밑의 칸과 닿지 않는다).
+    // 타거나 흩어지거나 모양 그대로 내려가는 건물(칼집이 없는 상자)의 터에도 바닥 칸을 깐다(상자 벽은 카드 위 0.65mm에 서 있어 그 밑의 칸과 닿지 않는다).
     // 바닥에 표시하는 건물(flat): 그 건물의 윤곽 안을 벽 색 색종이 띠(높이 2.5mm)로 채워 바닥에 붙인다. 세우는 건물의 칼집·붙인 부분·행각·구역·이름표에 닿는 곳은 바닥 칸과 같은 방식으로 비운다.
     //   윤곽 안에서 0.5mm 간격으로 짚어 띠의 끝을 정하므로 돌려 놓인 건물은 띠마다 끝이 조금씩 어긋난다(가위로 오린 띠를 이어 붙인 모양)
     const flats = F0.map((b) => { const R = b.plan ? b.plan.map(([x, z]) => [(x - mx) * K, (z - mz) * K]) : (() => { const r = mm(b); return [[r.x0, r.zN], [r.x1, r.zN], [r.x1, r.zS], [r.x0, r.zS]]; })(); return { b, ei: eiOf(b), ui: uiOf(b), hasUntil: !!(ERAS && uiOf(b) < ERAS.length - 1), ps: [], rings: [R], bb: bboxOf([R]), pad: 0 }; });
@@ -868,14 +876,17 @@ export function cut(def) {
     const laid = G.filter((g) => tagOf[g.k] && tagOf[g.k].kind === 'ground').map((g) => ({ at: Math.max(tagT(g), tagOf[g.k].late ?? -1), untilAt: Infinity, ps: tagPieces(g).map((p) => ({ p, base: p.mesh.matrix.clone() })) }));
     for (const L of lateTags) laid.push({ at: L.at, untilAt: L.untilAt ?? Infinity, ps: S.pieces.filter((p) => p.name === L.tk || p.name.startsWith(L.tk + '_')).map((p) => ({ p, base: p.mesh.matrix.clone() })) });
     const lift = (y) => new S.THREE.Matrix4().makeTranslation(0, y, 0);
-    // ⑦ 없어지는 건물: 불탄 건물은 타서 없어지기. 그 터에 다음 건물이 서면 흩어져 없어지기(칼집을 다음 건물이 쓴다). 그 밖은 붙인 색종이 떼기 → 칼집으로 내려보내기. 없어지는 건물은 ①에서 모두 접은 상자가 된다
+    // ⑦ 없어지는 건물: 방식은 howOf가 정한다(장면 파일이 고른 것이 먼저다). 고르지 않으면 불탄 건물은 타서 없어지기. 그 터에 다음 건물이 서면 모양과 색 그대로 카드 속으로 내려가기(칼집은 다음 건물이 쓰므로 내지 않는다). 그 밖은 붙인 색종이 떼기 → 칼집으로 내려보내기. 없어지는 건물은 ①에서 모두 접은 상자가 된다
     // 없어지는 건물은 처음부터 서 있는 건물이다(나타나는 움직임이 없다. eras에서는 앞 시기에 나타난 뒤 다음 시기 시작에 없어진다). 프레임마다 그 시각의 모습으로 다시 놓는다(어느 프레임을 먼저 찍어도 같은 그림이 되게)
     // 없어지는 건물의 이름표(바닥, 세우는 것)도 함께 없어진다(참고 문서 「화면 규칙」의 「이름표」).
     const gone = G.filter((g) => g.b.gone || g.hasUntil).map((g) => {
-      const why = g.hasUntil ? (g.b.untilWhy || '헐림') : g.b.gone.why, at = g.hasUntil ? g.goneAt : g.b.gone.at, isSucc = g.hasUntil ? !!g.eraSucc : succ(g.b);
+      const at = g.hasUntil ? g.goneAt : g.b.gone.at;
       const mine = S.pieces.filter((p) => p.name === g.k || p.name.startsWith(g.k + '_')), tp = tagPieces(g);
-      if (/불|탐|화재/.test(why)) { const F = LY.burn([...mine, ...tp], {}); return { g, at, how: '타서 없어지기', pre: () => F.set(0), set: (t) => F.set(smooth(seg(t, at, at + 2.2))) }; }
-      if (isSucc) { const F = flock([...mine, ...tp]); return { g, at, how: '흩어져 없어지기', pre: () => F.rest(), set: (t) => F.scatter(smooth(seg(t, at, at + 1.6))) }; }
+      if (g.how === '타기') { const F = LY.burn([...mine, ...tp], {}); return { g, at, how: '타서 없어지기', pre: () => F.set(0), set: (t) => F.set(smooth(seg(t, at, at + 2.2))) }; }
+      if (g.how === '흩어지기') { const F = flock([...mine, ...tp]); return { g, at, how: '흩어져 없어지기', pre: () => F.rest(), set: (t) => F.scatter(smooth(seg(t, at, at + 1.6))) }; }
+      // 내려가기: 같은 때에 없어지는 건물이 여럿이면 처음 카메라가 보는 곳에서 먼 건물부터 0.4초 안에서 조금씩 늦게 내려간다
+      if (g.how === '내려가기') { const F = flock([...mine, ...tp]), same = G.filter((o) => o.how === '내려가기' && (o.hasUntil ? o.goneAt : o.b.gone && o.b.gone.at) === at).sort((a, b) => near(b) - near(a)), d0 = same.length > 1 ? 0.4 * same.indexOf(g) / (same.length - 1) : 0;
+        return { g, at, how: '모양과 색 그대로 카드 속으로 내려가기', pre: () => F.rest(), set: (t) => F.sink(smooth(seg(t, at + d0, at + d0 + 1.15))) }; }
       if (g.box) { const faces = Bx[g.k].faces ? Bx[g.k].faces() : ['front', 'top', 'east', 'west', 'rear'].map((f) => Bx[g.k][f]), loose = Bx[g.k].pieces().filter((p) => !faces.includes(p)), TF = flock(tp), roofed = g.roof !== 'flat' || !!ERAS;   // 떼어지는 동안의 색종이는 서로 지나가므로 겹침 검사에서 뺀다
         // 지붕을 얹은 상자는 윗면 떼어 올리기로 지붕을 먼저 들어 올린 뒤 벽을 내려보낸다(참고 문서 「장치」의 「접은 상자를 없애는 움직임」)
         return { g, at, how: roofed ? '붙인 색종이 떼기 → 윗면 떼어 올리기 → 카드의 칼집으로 내려보내기' : '붙인 색종이 떼기 → 카드의 칼집으로 내려보내기',
@@ -886,7 +897,8 @@ export function cut(def) {
             TF.drop(1 - pe); } }; }
       fail(`건물 ${g.id}: 없어지는 건물이 접은 상자가 아닙니다. 앞모습 종이를 눕혀 없애는 길은 엔진에 아직 없습니다`); });
     const rowGone = RR.filter((r) => r.hasUntil).map((r) => { const k = `r${r.id}`, at = r.goneAt, F = flock(S.pieces.filter((p) => p.name === k || p.name.startsWith(k + '_')));
-      return { r, at, how: '흩어져 없어지기', pre: () => F.rest(), set: (t) => F.scatter(smooth(seg(t, at, at + 1.6))) }; });
+      if (r.how === '타기') { const Bn = LY.burn(F.pieces, {}); return { r, at, how: '타서 없어지기', pre: () => Bn.set(0), set: (t) => Bn.set(smooth(seg(t, at, at + 2.2))) }; }
+      return r.how === '흩어지기' ? { r, at, how: '흩어져 없어지기', pre: () => F.rest(), set: (t) => F.scatter(smooth(seg(t, at, at + 1.6))) } : { r, at, how: '모양과 색 그대로 카드 속으로 내려가기', pre: () => F.rest(), set: (t) => F.sink(smooth(seg(t, at, at + 1.5))) }; });
     const st = A.stats(), count = (k) => G.filter((g) => g.kind === k).length;
     Object.assign(mod.notes, Object.assign(ERAS ? { 시기: eraSchedule } : {}, { 바닥에_표시한_건물: flats.map((f) => `${f.b.id}: 띠 ${f.n}장`), 건물: G.length, 나타나는_건물: G.filter((g) => g.appears).length, 처음부터_서_있는_건물: G.filter((g) => !g.appears).length, 행각과_담장: R0.length, 접은_상자: boxes.length, 앞모습_종이: papers.length, 색종이가_붙는_시각을_정한_건물: st.colored, 붙는_조각: st.acts, 조각으로_채우는_바닥_색종이: st.fills, 붙이는_동작: { '놓였다가 눌려 붙기': count('press'), '창 조각 덧붙이기': count('windows'), '아래부터 쌓아 붙이기': count('stack') },
       평면_건물: { 수: PG.length, 돌린_건물: PG.filter((g) => g.plan.deg !== 0).length, 네모_부분이_둘_이상인_건물: PG.filter((g) => g.plan.parts.length > 1).length, 네모_부분: PG.reduce((s2, g) => s2 + g.plan.parts.length, 0),

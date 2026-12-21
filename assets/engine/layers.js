@@ -666,8 +666,9 @@ export function groundTag(S, LY, name, text, x, z, q = {}) {
 // flock(조각들): 이미 놓인 조각 묶음(건물 1채의 흰 종이와 거기 붙인 색종이)을 통째로 또는 조각마다 옮긴다. 다 놓은 뒤(place, set 뒤)에 부른다.
 //   drop(u): 위에서 내려와 놓인다. u 0이면 화면 위 밖(감춤), 1이면 제자리. 거꾸로 주면 위로 올라가 없어진다
 //   scatter(u): 조각마다 흩어져 날아가 없어진다. u 0이면 제자리, 1이면 다 없어짐(감춤). 거꾸로 주면 조각이 모여들어 건물이 된다
+//   sink(u): 건물이 모양과 색 그대로 카드 속으로 내려가 없어진다. u 0이면 제자리, 1이면 다 내려감(감춤). 거꾸로 주면 카드에서 솟아오른다
 //   rest: 제자리로 되돌린다
-// 흩어지는 동안의 조각은 서로 지나가므로 겹침 검사에서 뺀다(nocheck). 제자리에 있을 때는 검사한다.
+// 흩어지는 동안의 조각은 서로 지나가고, 내려가는 동안의 조각은 카드를 지나가므로 겹침 검사에서 뺀다(nocheck). 제자리에 있을 때는 검사한다.
 // flockOf(S, 이름 앞머리): 이름이 그 앞머리로 시작하는 조각을 모두 묶는다(fbox는 '이름_', back 종이는 '이름').
 // 무엇을 막는가 · 못 막는가: 흩어지거나 내려오는 동안 다른 건물을 지나가는 것은 검사하지 않는다(화면을 보고 정한다).
 export function flock(pieces, q = {}) {
@@ -677,7 +678,9 @@ export function flock(pieces, q = {}) {
   const Tm = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
   const put = (p, M, hide, moving) => { p.mesh.matrix.copy(M); p.mesh.visible = !hide; p.nocheck = !!(hide || moving); };
   const H = q.height ?? 300, D = q.dist ?? 240;
+  const box = new THREE.Box3(), top = () => { let y = 0; P.forEach((p, i) => { if (!p.mesh.geometry.boundingBox) p.mesh.geometry.computeBoundingBox(); y = Math.max(y, box.copy(p.mesh.geometry.boundingBox).applyMatrix4(base[i]).max.y); }); return y + 1; };   // 가장 높은 조각까지의 높이(mm)
   return { pieces: P,
+    sink(u) { const e = Math.max(0, Math.min(1, u)), y = e ? -top() * e : 0; P.forEach((p, i) => put(p, y ? Tm(0, y, 0).multiply(base[i]) : base[i], e >= 1, e > 0)); return u; },
     capture() { P.forEach((p, i) => base[i].copy(p.mesh.matrix)); },
     rest() { P.forEach((p, i) => put(p, base[i], false, false)); },
     drop(u) { const e = 1 - Math.max(0, Math.min(1, u)), y = H * e * e; P.forEach((p, i) => put(p, y ? Tm(0, y, 0).multiply(base[i]) : base[i], u <= 0, false)); return u; },
