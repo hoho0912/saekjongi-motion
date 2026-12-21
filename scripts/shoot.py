@@ -4,7 +4,7 @@
 가져다 쓴 것: popup-stage-book 스킬의 scripts/shoot.py 에서
   - 헤드리스 Chrome을 여는 인자(launch)
   - 브라우저의 요청을 디스크 파일로 돌려주는 방식(그 파일이 three.js에 쓴 ctx.route)을 모든 파일에 넓혀 썼다.
-    그 파일의 작은 서버는 가져오지 않았다(이 폴더의 훅이 로컬 서버 코드를 막는다). 서버는 띄우지 않는다.
+    그 파일의 작은 서버는 가져오지 않았다. 서버는 띄우지 않는다.
   - 프레임 n마다 seek(n) → 캔버스 PNG를 받는 방식(GRAB, grab), 화소 해시(pix_hash)
   - ffmpeg 인자(encode)
   - 새 페이지에서 다시 찍어 화소를 대조하는 방식(--twice)

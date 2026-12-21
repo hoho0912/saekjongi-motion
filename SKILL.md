@@ -25,7 +25,8 @@ metadata:
    - 이 컴퓨터의 경로(편 폴더, 사용자 폴더)는 공개 파일에 적지 않고 `local.json`(올리지 않음)에 적는다. 찍기 스크립트는 three.js와 ffmpeg를 환경 변수나 찾기로 부른다(`README.md`).
    - 찍은 결과는 `out/`에 생기고 올리지 않는다(`.gitignore`).
    - 공개 파일(이 문서, `references/`, 엔진과 스크립트, 값 파일, 본보기)에는 규칙과 만드는 법만 적는다. 누가 언제 정했는지, 판마다 무엇이 바뀌었는지, 만든 사람의 대화 기록·작업 기록·폴더 이름은 적지 않고 `records/`(올리지 않음)에 적는다.
-   - 올리기 전에 `scripts/check_public.py`를 돌려 찾은 것이 0곳인지 본다. 이 스크립트는 올라갈 파일 수와 찾은 곳을 출력하고, 찾은 것이 있거나 검사한 파일이 0개면 1로 끝난다. 나머지 확인은 `README.md`의 「올리기 전 확인」에 있다.
+   - 올리기 전에 `scripts/check_public.py`를 돌려 찾은 것이 0곳인지 본다. 이 스크립트는 올라갈 파일 수와 찾은 곳을 출력하고, 찾은 것이 있거나 검사한 파일이 0개면 1로 끝난다. 나머지 확인은 `docs/maintaining.md`의 「올리기 전 확인」에 있다.
+   - `README.md`는 처음 보는 사람이 이 스킬을 쓸지 정하는 글이다. 설치 방법만 적지 않고 결과 그림, 좋은 점, 비슷한 스킬과 다른 점, 쓰는 법, 안 되는 것을 담는다. 기능을 더하거나 빼면 README의 그 줄도 고친다(`docs/maintaining.md`의 「README에 담는 것」).
 
 ## 엔진이 정하는 것
 
@@ -141,6 +142,7 @@ export default cut({ title: '컷 이름', seconds: 9, scale: 1.2,
 | `examples/tests/t_plan_*.js` | 평면(`plan`) 건물 시험 장면 7개: 돌린 건물과 그 옆의 네모 상자(`t_plan_rot.js`), ㄱ자·ㄷ자·안뜰이 있는 평면(`t_plan_shapes.js`), 각도가 다른 건물이 맞닿은 줄과 기와지붕(`t_plan_touch.js`), 없어지고 서는 평면 건물(`t_plan_gone.js`), 앞모습 종이와 행각 옆의 평면 건물(`t_plan_near_old.js`), 길 구역 안으로 들어오거나 구역 끝에 붙은 평면 건물(`t_plan_zone.js`), 기와 바탕이 많은 높은 한옥(`t_plan_roofbeds.js`). 파일마다 머리 주석에 바라는 결과가 있다 |
 | `examples/`의 나머지 | `cut.js`를 쓰기 전 방식의 본보기와 장치 표본. 엔진을 고칠 때 만드는 법을 본다. 새 컷의 장면 파일을 이 모양으로 쓰지 않는다 |
 | `records/version-history.md`, `records/test-log.md`, `records/body-0.16.0.md` | 판마다 바뀐 것, 찍어 확인한 것, 앞 방식의 본문. 올리지 않는다(이 컴퓨터에만 있다). 새 컷을 만들 때는 읽지 않는다 |
-| `README.md`, `requirements.txt`, `package.json`, `.gitignore` | 설치와 쓰는 법, 파이썬 설치물, three.js 판, 올리지 않는 파일 |
-| `docs/` | `README.md`에 넣은 움직이는 그림 2개 |
+| `README.md` | 처음 보는 사람에게 이 스킬을 소개하는 글: 좋은 점, 다른 스킬과 비교, 설치, 쓰는 법, 안 되는 것 |
+| `docs/` | `README.md`에 넣은 그림, 엔진을 고치거나 올릴 때 보는 `maintaining.md` |
+| `requirements.txt`, `package.json`, `.gitignore` | 파이썬 설치물, three.js 판, 올리지 않는 파일 |
 | `local.json` | 이 컴퓨터에서 이미 만든 편 폴더의 경로. 올리지 않는다 |
