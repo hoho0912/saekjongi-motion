@@ -470,7 +470,7 @@ export function makeLayers(S, opt = {}) {
       for (const f of Object.keys(W)) M[f] = T(0, -dn, 0).multiply(M0[f]);
       const e = st.t * st.t, tl = sm(sg(st.t, 0.12, 0.7)), topGone = st.t >= 1;
       M.top = T(0.14 * FLY * e, FLY * e + 6 * sm(sg(st.t, 0, 0.12)) - drop, 0).multiply(rotAt(V(cen[0], y0 + H, cen[1]), X1, -16 * tl)).multiply(M0.top);
-      for (const f of Object.keys(W)) W[f].set(R(M[f]));
+      for (const f of Object.keys(W)) { W[f].set(R(M[f])); hideP(W[f], false); }
       for (const tp of tops) { tp.set(R(M.top)); hideP(tp, topGone); }
       for (const r of riders) { r.piece.set(R(M[r.face].clone().multiply(r.rel))); hideP(r.piece, r.face === 'top' && topGone); for (const kd of r.kids) hideP(kd, r.face === 'top' && topGone); }
       const out = 3 * sm(sg(st.peel, 0, 0.2));
@@ -574,7 +574,7 @@ export function makeLayers(S, opt = {}) {
     // q.noGable {e, w, s, n}: 그 쪽 박공 세모를 두지 않는다(이웃 부분과 맞닿은 끝)
     const skipG = (sg) => !!(q.noGable && q.noGable[sg > 0 ? (long ? 'e' : 'n') : (long ? 'w' : 's')]);
     // q.gableIn(mm): 박공 세모를 벽에서 안쪽으로 들이는 거리(평면 상자는 벽 두께가 안쪽이어서 세모와 그 색종이가 둘레 밖으로 나오지 않게 1.3)
-    if (type === 'gable') { const hb = Ev ? (long ? B.depth : B.w) / 2 - 0.9 : Bh - e - 0.9; for (const sg of [1, -1]) if (!skipG(sg) && (!Ev || h * (1 - 0.9 / Bh) - 0.9 - 0.3 > 0.8)) tri(sg > 0 ? 'ge' : 'gw', sg, A0 + 0.05 - (q.gableIn || 0), 0.3, fit(0.3, hb), h * (1 - 0.9 / Bh) - 0.9); }
+    if (type === 'gable') { const hb = Ev ? (long ? B.depth : B.w) / 2 - 0.9 : Bh - e - 0.9; for (const sg of [1, -1]) if (!skipG(sg) && h * (1 - 0.9 / Bh) - 0.9 - 0.3 > 0.8) tri(sg > 0 ? 'ge' : 'gw', sg, A0 + 0.05 - (q.gableIn || 0), 0.3, fit(0.3, hb), h * (1 - 0.9 / Bh) - 0.9); }
     // 합각 세모는 꼭짓점(h - 0.9)이 밑변(h*kh + 0.8)보다 0.8mm 넘게 높을 때만 만든다.
     else { const xg = A - Bh * kh, z1 = Bh * (1 - kh), m = 1.0, yb = h * kh + 0.8, ap = h - 0.9; if (ap - yb > 0.8) for (const sg of [1, -1]) tri(sg > 0 ? 'he' : 'hw', sg, xg - 0.6 + (Ev ? sg * sx : 0), yb, fit(yb, z1 - m), ap); }
     return { pieces, h, eave: e, type };

@@ -221,14 +221,20 @@ export function makeStage(def = {}) {
     halo.rotation.x = -Math.PI / 2; halo.position.y = -o.BT + 0.03; halo.renderOrder = -1; scene.add(halo); }
   // 칼집 구멍: 네모 [x0, zN, x1, zS] 또는 다각형 { pts: [[x, z], …] }(카드 mm). 판의 좌표(x + W/2, D/2 − z)로 옮기고 시계 방향으로 둔다
   const a2 = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0);
-  const bHoles = (o.holes || []).map((h) => { if (Array.isArray(h)) { const [x0, zN, x1, zS] = h; return rect(x1 - x0, zS - zN, x0 + o.W / 2, o.D / 2 - zS).reverse(); }
-    const r = h.pts.map(([x, z]) => [x + o.W / 2, o.D / 2 - z]); return a2(r) > 0 ? r.reverse() : r; });
-  S.board = S.piece(Object.assign({ name: 'board', t: o.BT, color: o.boardColor, side: o.boardColor }, bHoles.length ? { rings: [roundRect(o.W, o.D, 5), ...bHoles] } : { pts: roundRect(o.W, o.D, 5) }));
-  S.board.set(frame(V(-o.W / 2, -o.BT, o.D / 2), X, V(0, 0, -1)));
-  // 칼집 안에 남기는 카드(섬): 네모 [x0, zN, x1, zS] 또는 { rings: [바깥 고리, 구멍 고리…] }(카드 mm)
-  (o.isles || []).forEach((is, i) => { if (Array.isArray(is)) { const [x0, zN, x1, zS] = is; S.piece({ name: `board_isle${i}`, pts: rect(x1 - x0, zS - zN), t: o.BT, color: o.boardColor, side: o.boardColor }).set(frame(V(x0, -o.BT, zS), X, V(0, 0, -1))); return; }
-    const rs = is.rings.map((r, k) => { const u = r.map(([x, z]) => [x, -z]); return (a2(u) > 0) === (k === 0) ? u : u.slice().reverse(); });
-    S.piece({ name: `board_isle${i}`, rings: rs, t: o.BT, color: o.boardColor, side: o.boardColor }).set(frame(V(0, -o.BT, 0), X, V(0, 0, -1))); });
+  S.makeBoard = (holes = [], isles = [], tag = 'board') => {
+    const bHoles = holes.map((h) => { if (Array.isArray(h)) { const [x0, zN, x1, zS] = h; return rect(x1 - x0, zS - zN, x0 + o.W / 2, o.D / 2 - zS).reverse(); }
+      const r = h.pts.map(([x, z]) => [x + o.W / 2, o.D / 2 - z]); return a2(r) > 0 ? r.reverse() : r; });
+    const bd = S.piece(Object.assign({ name: tag, t: o.BT, color: o.boardColor, side: o.boardColor }, bHoles.length ? { rings: [roundRect(o.W, o.D, 5), ...bHoles] } : { pts: roundRect(o.W, o.D, 5) }));
+    bd.set(frame(V(-o.W / 2, -o.BT, o.D / 2), X, V(0, 0, -1)));
+    const ps = [bd];
+    // 칼집 안에 남기는 카드(섬): 네모 [x0, zN, x1, zS] 또는 { rings: [바깥 고리, 구멍 고리…] }(카드 mm)
+    isles.forEach((is, i) => { if (Array.isArray(is)) { const [x0, zN, x1, zS] = is; ps.push(S.piece({ name: `${tag}_isle${i}`, pts: rect(x1 - x0, zS - zN), t: o.BT, color: o.boardColor, side: o.boardColor }).set(frame(V(x0, -o.BT, zS), X, V(0, 0, -1)))); return; }
+      const rs = is.rings.map((r, k) => { const u = r.map(([x, z]) => [x, -z]); return (a2(u) > 0) === (k === 0) ? u : u.slice().reverse(); });
+      ps.push(S.piece({ name: `${tag}_isle${i}`, rings: rs, t: o.BT, color: o.boardColor, side: o.boardColor }).set(frame(V(0, -o.BT, 0), X, V(0, 0, -1)))); });
+    return ps;
+  };
+  S.boardPieces = S.makeBoard(o.holes || [], o.isles || [], 'board');
+  S.board = S.boardPieces[0];
 
   // 빛: 오른쪽 옆 위에서 오는 주광 1개(그림자)와 약한 보조광
   if (!FLAT) {

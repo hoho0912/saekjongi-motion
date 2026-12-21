@@ -125,10 +125,11 @@ def launch(pw):
     args = ["--force-color-profile=srgb", "--hide-scrollbars", "--mute-audio", "--use-angle=metal",
             "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
             "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
+    # README의 설치 차례로 받은 화면 없는 크로미움을 먼저 쓴다. 설치된 Chrome을 쓰면 맥에서는 찍을 때마다 독에 아이콘이 나타났다 사라진다
     try:
-        return pw.chromium.launch(channel="chrome", headless=True, args=args)
-    except Exception:
         return pw.chromium.launch(headless=True, args=args)
+    except Exception:
+        return pw.chromium.launch(channel="chrome", headless=True, args=args)
 
 
 def open_page(browser, url, size):

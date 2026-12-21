@@ -2,9 +2,23 @@
 
 흰 카드 위에 흰 종이를 오려 세우거나 접고, 색은 색종이(종이나라 25색)를 오려 붙여 넣는 짧은 종이 팝업 컷을 three.js로 만드는 Claude Code 스킬입니다. 쓰는 법과 규칙은 `SKILL.md`에 있습니다.
 
+건물이 나타나는 컷(`examples/cut_block.js`)
+
+![흰 종이 건물이 올라온 뒤 색종이가 붙는 컷](docs/cut_block.gif)
+
+여러 시기가 이어지는 컷(`examples/tests/t_cut_eras_tower.js`)
+
+![시계탑 건물이 남고 둘레의 건물이 시기마다 바뀌는 컷](docs/eras_tower.gif)
+
+두 컷의 건물은 실제 장소가 아닌 시험용입니다.
+
 ## 설치
 
+쓰려는 프로젝트의 `.claude/skills/` 폴더에 받으면 Claude Code가 이 스킬을 읽습니다.
+
 ```bash
+git clone https://github.com/hoho0912/saekjongi-motion.git .claude/skills/saekjongi-motion
+cd .claude/skills/saekjongi-motion
 pip install -r requirements.txt
 python -m playwright install chromium
 npm install
