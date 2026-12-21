@@ -29,7 +29,7 @@ import { makeLayers, paperStage, saek, nearSaek, saekDiff, SAEK, GALLAE, boxSlot
 import { makeAppear, DUR } from '/engine/appear.js';
 import { area2 as pArea, bboxOf, rotPt, planAngle, decompose, unionRects, offsetLoops, ringsDist, segDist, outward, cleanLoops } from '/engine/plan.js';
 
-export const CUT_VERSION = '0.20.1';
+export const CUT_VERSION = '0.21.0';
 const PSTEPMIN = 0.1;   // 앞모습 종이가 일어나는 간격을 줄일 수 있는 아래 끝(초)
 // 앞모습 종이의 카드에 붙인 부분: 바로 앞 종이의 접힌 선이 TABGAP(mm)보다 가까우면 줄이고, TABMIN(mm)보다 짧아지면 멈춘다
 const TABGAP = 8.6, TABMIN = 3;

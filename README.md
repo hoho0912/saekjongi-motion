@@ -13,7 +13,7 @@ White paper buildings rise from a card, and colored paper is glued on piece by p
 - **No extra API key.** Every frame is drawn with three.js code, not an image or video model.
 - **Easy to change.** Edit the color or height of one building and render again.
 
-[Features](#features) · [Comparison](#how-it-compares-december-2026) · [Install](#install) · [Usage](#usage) · [Automatic checks](#automatic-checks) · [Limitations](#limitations)
+[Features](#features) · [Comparison](#how-it-compares-december-2026) · [Install](#install) · [Updating](#updating) · [Usage](#usage) · [Automatic checks](#automatic-checks) · [Limitations](#limitations)
 
 ## What is saekjongi?
 
@@ -109,6 +109,20 @@ python scripts/shoot.py examples/cut_block.js --still 0 150 269
 - **Label font**: the first one found among Apple SD Gothic Neo, Noto Sans KR, Noto Sans CJK KR, Malgun Gothic and NanumGothic. Label sizes vary slightly with the font.
 
 </details>
+
+## Updating
+
+Run these in the skill folder:
+
+```bash
+python scripts/update.py --check      # is there a newer version?
+python scripts/update.py              # update to the latest version
+python scripts/update.py --to 0.21.0  # switch to a specific version
+```
+
+You can also just ask Claude to update the skill. Scenes you made and rendered files are kept. If you have changed the skill's own files, the update stops and lists them instead of overwriting them.
+
+See the [changelog](CHANGELOG.md) for what changed in each version.
 
 ## Usage
 

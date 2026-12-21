@@ -11,6 +11,7 @@
   - 파일 크기: 5MB 넘는 파일
   - 이 컴퓨터의 경로: /Users/, /home/, C:\\Users
   - 작업 기록: 세션 기록 파일(.jsonl), 「세션 기록」, 「지시대장」, 「장애대장」, 장애 번호(I-123), 「말씀」, 「하심」·「하셨」, 작업한 날짜(20261207, 2026-12-07처럼 2020년 뒤의 날짜)
+  - 판 번호: SKILL.md의 version, cut.js의 CUT_VERSION, CHANGELOG.md 맨 위의 판이 서로 다른 것
   막는 것: 위 글자가 공개 파일에 다시 들어가는 것.  못 막는 것: 위 글자 없이 적은 작업 기록(사람 이름, 편 폴더의 한글 이름, 날짜 없는 경위 글).
 예외는 아래 ALLOW에 파일과 그 줄의 글자로 하나씩 적는다. 패턴을 좁혀서 통과시키지 않는다.
 """
@@ -93,6 +94,12 @@ def main() -> int:
                 m = rx.search(line)
                 if m:
                     found.append(f"{rel}:{i}: {what} 「{m.group(0)}」 — {line.strip()[:120]}")
+    vs = {}
+    for rel, rx in (("SKILL.md", r'^\s*version:\s*"([^"]+)"'), ("assets/engine/cut.js", r"CUT_VERSION = '([^']+)'"), ("CHANGELOG.md", r"^## v?(\d+\.\d+\.\d+)")):
+        m = re.search(rx, (ROOT / rel).read_text(encoding="utf-8"), re.M) if (ROOT / rel).is_file() else None
+        vs[rel] = m[1] if m else "없음"
+    if len(set(vs.values())) != 1:
+        found.append(f"판 번호가 서로 다릅니다: {vs}")
     for f in found:
         print(f)
     if not (ROOT / "LICENSE").exists():

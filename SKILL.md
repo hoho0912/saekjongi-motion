@@ -2,7 +2,7 @@
 name: saekjongi-motion
 description: Makes short animations of buildings and streets as white paper models covered with cut-and-glued Korean colored paper (saekjongi), rendered to video with three.js code. Use when the user asks, in any language, for a colored-paper, cut-paper or paper pop-up video of real or fictional buildings, such as a street, hanok village or palace appearing piece by piece, or an old building giving way to a new one. Reply in the user's language. 흰 종이로 만든 건물에 종이나라 25색 색종이를 오려 붙여 색을 넣는 짧은 종이 팝업 컷을 코드(three.js)로 만든다. 부르는 때 — 길가나 블록에 늘어선 건물, 궁궐과 한옥, 같은 곳의 옛 건물이 없어지고 지금 건물이 나타나는 컷, 「색종이를 붙인 종이로 건물을 보여 주는 컷」을 만들거나 고칠 때. 부르지 않는 때(not for) — 책을 펼치거나 세우는 장면(popup-stage-book), 지도 위를 카메라가 길게 지나가는 장면(popup-map), 인쇄한 카드와 좁은 초점의 미니어처(paper-miniature-video, papercraft), 사진이나 도면을 그대로 보여 주는 장면, 실제로 접어 만드는 도안.
 metadata:
-  version: "0.20.1"
+  version: "0.21.0"
 ---
 
 # 색종이 팝업 모션그래픽 (saekjongi-motion)
@@ -24,7 +24,7 @@ metadata:
    - 파일과 폴더 이름은 영문 소문자, 숫자, `-`, `_`, `.`로만 짓는다.
    - 이 컴퓨터의 경로(편 폴더, 사용자 폴더)는 공개 파일에 적지 않고 `local.json`(올리지 않음)에 적는다. 찍기 스크립트는 three.js와 ffmpeg를 환경 변수나 찾기로 부른다(`README.md`).
    - 찍은 결과는 `out/`에 생기고 올리지 않는다(`.gitignore`).
-   - 공개 파일(이 문서, `references/`, 엔진과 스크립트, 값 파일, 본보기)에는 규칙과 만드는 법만 적는다. 누가 언제 정했는지, 판마다 무엇이 바뀌었는지, 만든 사람의 대화 기록·작업 기록·폴더 이름은 적지 않고 `records/`(올리지 않음)에 적는다.
+   - 공개 파일(이 문서, `references/`, 엔진과 스크립트, 값 파일, 본보기)에는 규칙과 만드는 법만 적는다. 누가 언제 정했는지, 고친 경위, 만든 사람의 대화 기록·작업 기록·폴더 이름은 적지 않고 `records/`(올리지 않음)에 적는다. 쓰는 사람에게 필요한 판별 변경은 `CHANGELOG.md`에 적는다.
    - 올리기 전에 `scripts/check_public.py`를 돌려 찾은 것이 0곳인지 본다. 이 스크립트는 올라갈 파일 수와 찾은 곳을 출력하고, 찾은 것이 있거나 검사한 파일이 0개면 1로 끝난다. 나머지 확인은 `docs/maintaining.md`의 「올리기 전 확인」에 있다.
    - `README.md`는 처음 보는 사람이 이 스킬을 쓸지 정하는 글이다. 설치 방법만 적지 않고 결과 그림, 좋은 점, 비슷한 스킬과 다른 점, 쓰는 법, 안 되는 것을 담는다. 기능을 더하거나 빼면 README의 그 줄도 고친다(`docs/maintaining.md`의 「README에 담는 것」).
 
@@ -143,6 +143,7 @@ export default cut({ title: '컷 이름', seconds: 9, scale: 1.2,
 | `examples/`의 나머지 | `cut.js`를 쓰기 전 방식의 본보기와 장치 표본. 엔진을 고칠 때 만드는 법을 본다. 새 컷의 장면 파일을 이 모양으로 쓰지 않는다 |
 | `records/version-history.md`, `records/test-log.md`, `records/body-0.16.0.md` | 판마다 바뀐 것, 찍어 확인한 것, 앞 방식의 본문. 올리지 않는다(이 컴퓨터에만 있다). 새 컷을 만들 때는 읽지 않는다 |
 | `README.md`, `README.ko.md` | 처음 보는 사람에게 이 스킬을 소개하는 글(영어, 한국어. 한쪽을 고치면 다른 쪽도 고친다): 좋은 점, 다른 스킬과 비교, 설치, 쓰는 법, 안 되는 것 |
+| `scripts/update.py`, `CHANGELOG.md` | 새 판을 확인하고 받는 스크립트, 판마다 바뀐 점. 사용자가 이 스킬을 업데이트해 달라고 하면 `python scripts/update.py --check`로 새 판을 확인하고, 바꿔도 되는지 물은 뒤 `python scripts/update.py`를 실행한다. 묻지 않았는데 확인하거나 바꾸지 않는다 |
 | `docs/` | `README.md`에 넣은 그림, 엔진을 고치거나 올릴 때 보는 `maintaining.md` |
 | `requirements.txt`, `package.json`, `.gitignore` | 파이썬 설치물, three.js 판, 올리지 않는 파일 |
 | `local.json` | 이 컴퓨터에서 이미 만든 편 폴더의 경로. 올리지 않는다 |
