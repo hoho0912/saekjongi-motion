@@ -28,8 +28,9 @@ import { rect, circle, smooth, seg, FPS, V, Y, frame, flat, THREE, VW, VH, rad }
 import { makeLayers, paperStage, saek, nearSaek, saekDiff, SAEK, GALLAE, boxSlots, nameTag, boxTag, tagOnL, groundTag, mirror, arcPts, tileRoof, roofPoly, roofRight, flock } from '/engine/layers.js';
 import { makeAppear, DUR } from '/engine/appear.js';
 import { area2 as pArea, bboxOf, rotPt, planAngle, decompose, unionRects, offsetLoops, ringsDist, segDist, outward, cleanLoops } from '/engine/plan.js';
+import { addSky, makeSnowfall, snowTile, snowPatch } from '/engine/winter.js';
 
-export const CUT_VERSION = '0.21.0';
+export const CUT_VERSION = '0.22.0';
 const PSTEPMIN = 0.1;   // 앞모습 종이가 일어나는 간격을 줄일 수 있는 아래 끝(초)
 // 앞모습 종이의 카드에 붙인 부분: 바로 앞 종이의 접힌 선이 TABGAP(mm)보다 가까우면 줄이고, TABMIN(mm)보다 짧아지면 멈춘다
 const TABGAP = 8.6, TABMIN = 3;
@@ -46,14 +47,14 @@ export const DEF = { touch: 0.5,          // 이웃 건물과 맞닿았다고 �
   roadMin: 4,                              // 꺾은선 길(line)은 폭(width, m)이 이 값 이상일 때만 바닥에 길 색으로 칠한다(시작값. 차 1대가 지나는 폭)
   planTol: 0.2, planGap: 0.7, planMinW: 1.8,              // 평면(plan)을 네모로 나눌 때 같은 값으로 보는 차이(mm), 평면 상자끼리 떼는 거리(mm, 칼집이 양쪽 0.3mm여서 0.6보다 크게), 네모 부분의 가장 좁은 폭(mm, 벽 두 장 1.2mm와 지붕이 설 폭. 이보다 얇은 줄은 이웃 줄에 합친다). 기존 네모 상자와는 그 칼집(2.15mm) + 0.5mm를 뗀다
   // 벽 색을 자료(사진)에서 받지 못한 건물은 하양(19번) 색종이를 붙인다.
-  plain: ['#ffffff'], glass: '#33393c', walk: '#d9d5cc' };
+  plain: ['#ffffff'], glass: '#33393c', walk: '#d9d5cc', snowFlakes: 1 / 260 };   // snowFlakes: 카드 1mm²마다 내리는 눈의 장 수
 
-const KEYS = { top: ['title', 'seconds', 'scale', 'source', 'eras', 'buildings', 'rows', 'ground', 'props', 'camera', 'values', 'left_out'], camera: ['from', 'mid', 'to'], cam: ['fov', 'az', 'el', 'dist', 'target'],
+const KEYS = { top: ['title', 'seconds', 'scale', 'source', 'eras', 'buildings', 'rows', 'ground', 'props', 'camera', 'values', 'left_out', 'sky', 'snow'], sky: ['color', 'h'], camera: ['from', 'mid', 'to'], cam: ['fov', 'az', 'el', 'dist', 'target'],
   row: ['id', 'kind', 'x0', 'x1', 'zN', 'zS', 'h', 'wall', 'wallName', 'roof', 'name', 'era', 'until', 'untilHow'],
   building: ['id', 'x0', 'x1', 'zN', 'zS', 'plan', 'h', 'roof', 'roofColor', 'tower', 'wall', 'wallName', 'glass', 'shop', 'name', 'label', 'west', 'east', 'passage', 'replaced', 'gone', 'after', 'era', 'until', 'untilWhy', 'untilHow', 'bays', 'note', 'area', 'flat'],
   tower: ['w', 'd', 'h', 'dome', 'clock', 'roofColor'],
   ground: ['kind', 'x0', 'x1', 'zN', 'zS', 'line', 'width', 'color', 'colorName', 'label', 'era', 'until'], prop: ['kind', 'x', 'z', 'color', 'size', 'era', 'until'] };
-const ROOFS = ['flat', 'hip', 'gable', 'hipgable', 'hall2'], SIDES = ['building', 'row', 'road', 'yard', 'water'], GKIND = ['road', 'walk', 'yard', 'grass', 'water'], PKIND = ['tree', 'car', 'person'];
+const ROOFS = ['flat', 'hip', 'gable', 'hipgable', 'hall2'], SIDES = ['building', 'row', 'road', 'yard', 'water'], GKIND = ['road', 'walk', 'yard', 'grass', 'water'], PKIND = ['tree', 'fir', 'car', 'person', 'snowman'];
 // 건물이 없어지는 방식. 장면 파일이 고르면(gone.how, untilHow) 그것, 고르지 않으면 까닭으로 정한다: 불탄 건물은 타기, 그 터에 다음 건물이 서면 내려가기, 그 밖은 떼기
 //   타기 탄 구멍이 번져 없어진다 / 떼기 붙인 색종이를 뗀 뒤 흰 상자가 카드의 칼집으로 내려간다 / 흩어지기 조각이 사방으로 날아간다 / 내려가기 모양과 색 그대로 카드 속으로 내려간다
 //   흩어지기는 여러 채에 한꺼번에 쓰면 건물이 폭파되는 것으로 보이므로 장면 파일이 골랐을 때만 쓴다
@@ -145,6 +146,9 @@ function validate(d) {
     if (g.label !== undefined && typeof g.label !== 'string') fail('바닥 구역의 label은 글자로 적습니다'); checkEra(g, '바닥 구역'); }
   for (const p of d.props || []) { only(p, KEYS.prop, '작은 종이'); if (!PKIND.includes(p.kind) || !num(p.x) || !num(p.z)) fail(`작은 종이는 kind(${PKIND.join(', ')}), x, z(m)를 적습니다`);
     if (p.color !== undefined && !isHex(p.color)) fail('작은 종이의 color는 #rrggbb입니다'); if (p.size !== undefined && !(num(p.size) && p.size > 0)) fail('작은 종이의 size는 0보다 큰 수입니다'); checkEra(p, '작은 종이'); }
+  if (d.snow !== undefined && typeof d.snow !== 'boolean') fail('snow는 true 또는 false입니다(눈이 내리고 쌓인 겨울 장면)');
+  if (d.sky !== undefined) { if (!d.sky || typeof d.sky !== 'object' || Array.isArray(d.sky)) fail('sky는 { color, h }입니다(하늘 종이의 색 #rrggbb와 높이 m)'); only(d.sky, KEYS.sky, 'sky');
+    if (d.sky.color !== undefined && !isHex(d.sky.color)) fail('sky의 color는 #rrggbb입니다'); if (d.sky.h !== undefined && !(num(d.sky.h) && d.sky.h > 0)) fail('sky의 h(m)는 0보다 큰 수입니다'); }
   const c = d.camera; if (!c || !c.from || !c.mid || !c.to) fail('camera에 from(가까운 화면), mid, to(카드 전체 화면)를 적습니다. 카메라는 끝까지 움직입니다');
   only(c, KEYS.camera, 'camera');   // 카메라가 움직이는 시간(um 등)은 엔진이 정한다
   for (const k of KEYS.camera) { only(c[k], KEYS.cam, `camera.${k}`); for (const q of ['fov', 'az', 'el', 'dist']) if (!num(c[k][q])) fail(`camera.${k}에 ${q}(수)가 없습니다`);
@@ -192,14 +196,31 @@ function hall2(LY, name, cx, zh, w, H, bays, C, level = 0, tabD = 8) { const s =
   L.add('band1', sh(rect(2 * B - 2, k(2.4), -B + 1, k(19.2))), teal).add('roof1', sh(roofPoly(r1)), slate).add('wall2', sh(rect(2 * W2, k(5.4), -W2, k(31.8))), C.wall).add('band2', sh(rect(2 * W2, k(2.3), -W2, k(37.5) - 0.6)), teal, 2).add('roof2', sh(roofPoly(r2)), slate);
   return L; }
 const FY = 0.5, UY = 1.15;
-function prop(LY, name, kind, x, z, c, s = 1) {
+const SNOW = () => saek(19);
+function prop(LY, name, kind, x, z, c, s = 1, snow = false) {
+  if (kind === 'fir') { // 전나무: 세모 3단. 눈 장면에서는 단마다 위쪽에 하양을 겹쳐 붙인다
+    const T = [[2.2, 4.2, 5.9, 1.9], [5.9, 3.4, 9.2, 1.4], [9.2, 2.6, 13.2, 0.2]].map((q) => q.map((v) => v * s)), k = 0.5;
+    const P = LY.white(name, mirror([[0.8, 0], [0.8, T[0][0]], ...T.flatMap(([b, w, t, wt]) => [[w, b], [wt, t]])]));
+    LY.stick(P, 'trunk', rect(1.0, T[0][0] - 0.5, -0.5, 0.35), saek(12)); LY.stick(P, 'leaf', mirror(T.flatMap(([b, w, t, wt], i) => [[w - 0.9, b + (i ? 0.1 : k)], [Math.max(0.1, wt - (i < 2 ? 0.45 : 0.1)), t - (i < 2 ? 0 : 0.8)]])), c || saek(7));
+    if (snow) T.forEach(([b, w, t, wt], i) => { const f = 0.62, h = Math.max(0.6, wt + (w - wt) * f - 0.75), y = t + (b - t) * f, a = Math.max(0.12, wt - 0.6), yt = t - (i < 2 ? 0.25 : 1.1); LY.stick(P, `snow${i}`, [[-h, y], [-h * 0.55, y - 0.55 * s], [-h * 0.15, y + 0.25 * s], [h * 0.3, y - 0.65 * s], [h * 0.65, y + 0.1 * s], [h, y], [a, yt], [-a, yt]], SNOW(), { ply: 2 }); });
+    LY.upright(P, x, z, { y: UY }); LY.foot(`${name}_ft`, x - 1.5, 3.0, z, { d: 2.2, y: FY }); return; }
+  if (kind === 'snowman') { // 눈사람: 동그라미 2개, 모자, 목도리(color), 단추, 당근 코
+    const b = 3.2 * s, h = 2.25 * s, yb = 3.0 * s, yh = 7.3 * s, yt = yh + h * 0.8;
+    const P = LY.white(name, mirror([[1.6 * s, 0], ...arcPts(0, yb, b, -60, 62, 12), ...arcPts(0, yh, h, -45, 48, 10), [2.3 * s, yt - 0.1], [2.3 * s, yt + 0.9 * s], [1.55 * s, yt + 0.9 * s], [1.55 * s, yt + 3.1 * s]]));
+    LY.stick(P, 'body', circle(b - 0.55, 24, 0, yb + 0.15), SNOW()); LY.stick(P, 'head', circle(h - 0.45, 20, 0, yh), SNOW(), { ply: 2 }); const red = c || saek(1), ink = saek(21);
+    LY.stick(P, 'scarf', rect(3.5 * s, 0.95 * s, -1.75 * s, 5.15 * s), red, { ply: 3 }); LY.stick(P, 'tail', rect(0.95 * s, 2.3 * s, 0.55 * s, 2.95 * s), red, { ply: 2 });
+    for (const [i, y] of [3.9, 2.5].entries()) LY.stick(P, `btn${i}`, circle(0.33 * s, 10, -0.35 * s, y * s), ink, { ply: 2 });
+    LY.stick(P, 'eyeL', circle(0.27 * s, 10, -0.75 * s, yh + 0.45 * s), ink, { ply: 3 }); LY.stick(P, 'eyeR', circle(0.27 * s, 10, 0.75 * s, yh + 0.45 * s), ink, { ply: 3 }); LY.stick(P, 'nose', [[-0.1 * s, yh - 0.45 * s], [1.6 * s, yh - 0.25 * s], [-0.1 * s, yh + 0.15 * s]], saek(2), { ply: 4 });
+    LY.stick(P, 'brim', rect(4.1 * s, 0.6 * s, -2.05 * s, yt + 0.12 * s), ink, { ply: 3 }); LY.stick(P, 'hat', rect(2.6 * s, 2.0 * s, -1.3 * s, yt + 0.82 * s), ink, { ply: 2 }); LY.stick(P, 'band', rect(2.6 * s, 0.5 * s, -1.3 * s, yt + 0.95 * s), red, { ply: 3 });
+    LY.upright(P, x, z, { y: UY }); LY.foot(`${name}_ft`, x - 1.5, 3.0, z, { d: 2.2, y: FY }); return; }
   if (kind === 'tree') { const r = 3.4 * s, h = 4.2 * s, P = LY.white(name, [[-0.9, 0], [0.9, 0], [0.9, h], ...circle(r + 0.6, 18, 0, h + r).slice(14), ...circle(r + 0.6, 18, 0, h + r).slice(0, 13), [-0.9, h]]);
-    LY.stick(P, 'trunk', rect(1.0, h - 1.2, -0.5, 0.4), saek(12)); LY.stick(P, 'leaf', circle(r, 18, 0, h + r), c || saek(6)); LY.upright(P, x, z, { y: UY }); LY.foot(`${name}_ft`, x - 1.5, 3.0, z, { d: 2.2, y: FY }); }
+    LY.stick(P, 'trunk', rect(1.0, h - 1.2, -0.5, 0.4), saek(12)); LY.stick(P, 'leaf', circle(r, 18, 0, h + r), c || saek(6)); if (snow) LY.stick(P, 'snow', [...arcPts(0, h + r, r - 0.3, 28, 152, 14), ...[-0.56, 0, 0.56].flatMap((q) => arcPts(q * r, h + r * 1.42, r * 0.27, 190, 350, 6))], SNOW(), { ply: 2 }); LY.upright(P, x, z, { y: UY }); LY.foot(`${name}_ft`, x - 1.5, 3.0, z, { d: 2.2, y: FY }); }
   else if (kind === 'car') { const w = 9 * s, h = w * 0.42, P = LY.white(name, [[-w / 2, 0.6], [w / 2, 0.6], [w / 2, h * 0.6], [w * 0.3, h * 0.62], [w * 0.2, h], [-w * 0.26, h], [-w * 0.38, h * 0.62], [-w / 2, h * 0.6]]);
     LY.stick(P, 'body', [[-w / 2 + 0.5, 1.0], [w / 2 - 0.5, 1.0], [w / 2 - 0.5, h * 0.56], [-w / 2 + 0.5, h * 0.56]], c || saek(8)); LY.stick(P, 'cab', [[-w * 0.33, h * 0.62], [w * 0.26, h * 0.62], [w * 0.17, h - 0.45], [-w * 0.23, h - 0.45]], saek(21));
-    LY.stick(P, 'wa', circle(0.95, 12, -w * 0.28, 1.05), saek(21), { ply: 2 }); LY.stick(P, 'wb', circle(0.95, 12, w * 0.28, 1.05), saek(21), { ply: 2 }); LY.upright(P, x, z, { y: UY - 0.5 }); LY.foot(`${name}_ft`, x - 2, 4, z, { d: 2.0, y: FY }); }
+    LY.stick(P, 'wa', circle(0.95, 12, -w * 0.28, 1.05), saek(21), { ply: 2 }); LY.stick(P, 'wb', circle(0.95, 12, w * 0.28, 1.05), saek(21), { ply: 2 }); if (snow) LY.stick(P, 'snow', rect(w * 0.38, h * 0.13, -w * 0.21, h * 0.87 - 0.2), SNOW(), { ply: 2 }); LY.upright(P, x, z, { y: UY - 0.5 }); LY.foot(`${name}_ft`, x - 2, 4, z, { d: 2.0, y: FY }); }
   else { const P = LY.white(name, [[-1.3 * s, 0], [1.3 * s, 0], [1.3 * s, 4.6 * s], [0.95 * s, 6.4 * s], [-0.95 * s, 6.4 * s], [-1.3 * s, 4.6 * s]]);
-    LY.stick(P, 'legs', rect(1.6 * s, 2.0 * s, -0.8 * s, 0.35), saek(9)); LY.stick(P, 'top', rect(2.0 * s, 2.1 * s, -1.0 * s, 2.3 * s), c || saek(1), { ply: 2 }); LY.stick(P, 'face', circle(0.75 * s, 12, 0, 5.2 * s), saek(16)); LY.stick(P, 'hair', rect(1.5 * s, 0.5 * s, -0.75 * s, 5.75 * s), saek(21), { ply: 2 });
+    LY.stick(P, 'legs', rect(1.6 * s, 2.0 * s, -0.8 * s, 0.35), saek(9)); LY.stick(P, 'top', rect(2.0 * s, 2.1 * s, -1.0 * s, 2.3 * s), c || saek(1), { ply: 2 }); LY.stick(P, 'face', circle(0.75 * s, 12, 0, 5.2 * s), saek(16)); if (!snow) LY.stick(P, 'hair', rect(1.5 * s, 0.5 * s, -0.75 * s, 5.75 * s), saek(21), { ply: 2 });
+    else { const w2 = c === saek(1) || !c ? saek(3) : saek(1); LY.stick(P, 'hat', rect(1.7 * s, 0.75 * s, -0.85 * s, 5.5 * s), w2, { ply: 2 }); LY.stick(P, 'scarf', rect(1.9 * s, 0.55 * s, -0.95 * s, 4.05 * s), w2, { ply: 3 }); LY.stick(P, 'scarf_t', rect(0.5 * s, 1.2 * s, 0.25 * s, 2.95 * s), w2, { ply: 3 }); }
     LY.upright(P, x, z, { y: UY }); LY.foot(`${name}_ft`, x - 1.2, 2.4, z, { d: 1.8, y: FY }); } }
 // 건물 중앙 시계탑·돔(tower): 접은 상자의 윗면(top)에 4면 탑신과 처마판, 돔(또는 뾰족지붕)·시계판을 붙여 상자와 함께 올라오고 없어지게 한다
 function addTower(LY, g, B, yB, cxT, zcT, K) {
@@ -243,7 +264,7 @@ export function cut(def) {
   const withBox = (b) => { if (!b.plan) return b; const n = b.plan.length, P = b.plan[0][0] === b.plan[n - 1][0] && b.plan[0][1] === b.plan[n - 1][1] ? b.plan.slice(0, -1) : b.plan, [x0, zN, x1, zS] = bboxOf([P]); return Object.assign({}, b, { plan: P, x0, x1, zN, zS }); };
   // 세우지 않고 바닥에 표시하는 건물(flat)은 세우는 건물 목록(B0)에 넣지 않는다. 카드 크기에는 넣는다
   const B0 = def.buildings.filter((b) => !b.flat).map(withBox), F0 = def.buildings.filter((b) => b.flat).map(withBox);
-  const Q = Object.assign({}, DEF, def.values || {}), K = def.scale, Z0 = (def.ground || []).filter((g) => !g.line), R0 = def.rows || [];
+  const Q = Object.assign({}, DEF, def.snow ? { walk: '#ffffff' } : {}, def.values || {}), K = def.scale, Z0 = (def.ground || []).filter((g) => !g.line), R0 = def.rows || [];
   // 꺾은선 길은 폭이 roadMin 이상인 것만 그린다. 카드의 크기는 건물·네모 구역·행각으로 정하고, 카드 밖으로 나가는 길은 카드 안까지만 칠한다
   const L0 = (def.ground || []).filter((g) => g.line), LD = L0.filter((g) => g.width >= Q.roadMin);
   const ERAS = def.eras || null, eiOf = (o) => (ERAS && o.era ? ERAS.indexOf(o.era) : 0), uiOf = (o) => (ERAS && o.until ? ERAS.indexOf(o.until) : ERAS ? ERAS.length - 1 : 0);
@@ -498,6 +519,11 @@ export function cut(def) {
         if (pts.some(([x, z]) => { const q = V(x, g.Htop, z).project(cm); return Math.abs(q.x) > 1 || Math.abs(q.y) > 1; })) { if (a0 < 0) a0 = n; a1 = n; } }
       if (a0 >= 0) midCut.push(`${g.id}(${(a0 / FPS).toFixed(1)}～${(a1 / FPS).toFixed(1)}초)`); }
     if (midCut.length) early.push(`카메라가 mid를 지나는 동안 건물 ${midCut.join(', ')}의 꼭대기가 화면 밖입니다. camera.mid의 dist를 늘리거나 el을 높이거나 target의 y를 올립니다`); }
+  // 하늘 종이의 높이: 적지 않으면 가장 높은 건물의 1.2배. 끝 카메라에서 윗변이 화면 밖이면 엔진 경고로 센다
+  const skyH = def.sky || def.snow ? (def.sky && def.sky.h ? def.sky.h * K : Math.max(...G.map((g) => g.Htop)) * 1.2) : 0;
+  if (def.sky) { const C = def.camera.to, cam = new THREE.PerspectiveCamera(C.fov, VW / VH, 10, 6000), tg = V(...C.target), a = rad(C.az), e = rad(C.el);
+    cam.position.set(tg.x + C.dist * Math.sin(a) * Math.cos(e), tg.y + C.dist * Math.sin(e), tg.z + C.dist * Math.cos(a) * Math.cos(e)); cam.lookAt(tg); cam.updateMatrixWorld(true);
+    if ([-1, 1].some((q) => { const v = V(q * (W / 2 - 6), skyH, -D / 2).project(cam); return Math.abs(v.x) > 1 || Math.abs(v.y) > 1; })) early.push('끝 카메라(to)에서 하늘 종이의 윗변이 화면 밖입니다. sky.h를 줄이거나 dist를 늘리거나 target의 y를 올립니다'); }
   const stage = paperStage({ W, D, holes: slots.flatMap((s) => s.holes), isles: slots.flatMap((s) => s.isles) });
   const mod = { title: def.title, duration: def.seconds, stage, cameras: cams, shotAt: (t) => Math.max(0, Math.min(N - 1, Math.round(t * FPS))), notes: { cut: CUT_VERSION, source: def.source } };
   mod.build = (S) => {
@@ -530,7 +556,7 @@ export function cut(def) {
       let best = null, s0 = null; for (let i = 0; i <= ok.length; i++) { if (i < ok.length && ok[i][1]) { if (s0 === null) s0 = ok[i][0]; continue; } if (s0 !== null) { const e = ok[i - 1][0]; if (!best || e - s0 > best[1] - best[0]) best = [s0, e]; s0 = null; } }
       if (!best) return null; if (ok.every((q) => q[1])) best = [x0, x1]; return best[1] - best[0] >= 3 ? best : null; };
     const planCount = { walls: 0, bareWalls: 0, flatStrips: 0, roofed: 0, roofedNoSlope: 0 };
-    for (const g of G) { const top = g.roof === 'flat', cR = g.C.roof || saek(20), cBed = g.C.roofBed || saek(21);
+    for (const g of G) { const top = g.roof === 'flat', cF = g.C.roof || saek(20), cR = def.snow && !top && cF !== saek(19) ? snowTile(cF) : cF, cBed = g.C.roofBed || saek(21);
       if (g.box && g.plan) { const P = g.plan, Hw = top ? g.H : g.H * Q.roofWall, B = (Bx[g.k] = LY.pbox(g.k, P.loops, Hw, { rot: P.deg, pivot: P.piv }));
         let slopes = 0; if (!top) planCount.roofed++;
         for (const wl of B.walls) { planCount.walls++; const run = wallRun(g, wl); if (!run) { planCount.bareWalls++; continue; } const Wd = run[1] - run[0], nc = Math.max(1, Math.round(Wd / K / Q.bay)), add = (nm, pts, c, ply) => B.add(wl.face, nm, pts, c, { ply, back: true });
@@ -547,7 +573,7 @@ export function cut(def) {
             // 용마루와 직각 방향(짧은 쪽)의 지붕 반폭이 처마를 줄인 뒤 1.2mm보다 작은 부분(맞닿은 부분 사이의 좁은 띠)은 비탈을 세우지 않고, 그 부분 윗면에 기와 색 색종이를 평평하게 붙인다
             //   (처마를 늘려 반폭을 채우면 맞닿은 부분의 비탈과 틈이 1mm 안으로 줄어 가파른 비탈의 종이와 기와 색종이가 겹쳤다)
             const [pa, pb] = wd >= dp ? ['s', 'n'] : ['e', 'w'];
-            if (halfB + (ev[pa] + ev[pb]) / 2 < 1.2) { planCount.flatStrips++; if (wd > 1.6 && dp > 1.6) B.add('top', `rf_flat_${i}`, [[r.x0 + 0.5, -(r.z1 - 0.5)], [r.x1 - 0.5, -(r.z1 - 0.5)], [r.x1 - 0.5, -(r.z0 + 0.5)], [r.x0 + 0.5, -(r.z0 + 0.5)]], cR); return; }
+            if (halfB + (ev[pa] + ev[pb]) / 2 < 1.2) { planCount.flatStrips++; if (wd > 1.6 && dp > 1.6) B.add('top', `rf_flat_${i}`, [[r.x0 + 0.5, -(r.z1 - 0.5)], [r.x1 - 0.5, -(r.z1 - 0.5)], [r.x1 - 0.5, -(r.z0 + 0.5)], [r.x0 + 0.5, -(r.z0 + 0.5)]], cF); return; }
             const fb = { cx: (r.x0 + r.x1) / 2, zF: r.z1, w: r.x1 - r.x0, depth: r.z1 - r.z0, H: Hw, M0: B.M0, attach: (f, Pc, M) => B.attach('top', Pc, M) };
             slopes++; if (g.roof === 'hip') LY.fboxRoof(fb, `${g.k}_roof_${i}`, { h: g.H * (1 - Q.roofWall), eave: Q.eave, eaves: ev, bed: cBed, tile: cR, rows: 3, tw: 3.6 });
             else LY.fboxRoof2(fb, `${g.k}_roof_${i}`, { type: g.roof, h: g.H * (1 - Q.roofWall), eave: Q.eave, eaves: ev, gableIn: 1.3, noGable: { e: shared('x1'), w: shared('x0'), s: shared('z1'), n: shared('z0') }, bed: cBed, tile: cR, gable: g.C.glass, rows: 3, tw: 3.6 }); });
@@ -558,7 +584,7 @@ export function cut(def) {
           const add = (nm, pts, c, ply) => B.add(f, nm, pts, c, { ply }); if (top) face(add, g.kind, x0, Wd, Hw, g.rows, nc, g.C); else if (isBrick(g)) brickRoofFace(add, x0, Wd, Hw, Math.max(2, Math.round((g.b.h * Q.roofWall) / Q.floor)), nc, g.C, f === 'front'); else hallFace(add, x0, Wd, Hw, g.C); }
         B.add('rear', 'wall', rect(g.w - 1.6, Hw - 1.4, -g.w / 2 + 0.8, 0.7), g.C.wall, { back: true });
         const twM = g.b.tower ? Math.max(3.6, g.b.tower.w * K) : 0, splitHip = !!(g.b.tower && g.roof === 'hip' && g.w > twM + 10);
-        if (top) { if (g.w > 5 && g.d > 6) B.add('top', 'rf', rect(g.w - 2.4, g.d - 3.2, 1.2, 1.2), cR); }
+        if (top) { if (g.w > 5 && g.d > 6) { B.add('top', 'rf', rect(g.w - 2.4, g.d - 3.2, 1.2, 1.2), cR); if (def.snow && g.w > 8 && g.d > 9 && !g.b.tower) B.add('top', 'rf_snow', snowPatch(g.w - 4.2, g.d - 5.0, 2.1, 2.1, g.k), SNOW(), { ply: 2 }); } }
         else if (splitHip) {
           const gapC = twM + 4.8, wW = (g.w - gapC) / 2;
           const mkWing = (nm, wx, ev) => LY.fboxRoof({ cx: wx, zF: g.zS, w: wW, depth: g.d, H: Hw, M0: B.M0, attach: (f, Pc, M) => B.attach('top', Pc, M) }, nm, { h: g.H * (1 - Q.roofWall), eave: Q.eave, eaves: ev, bed: cBed, tile: cR, rows: 3, tw: 3.6 });
@@ -851,8 +877,11 @@ export function cut(def) {
     propList.forEach((pr) => { const { p, i, x, z } = pr, hit = G.find((g) => coex(pr, g) && (g.plan ? ringsDist(g.plan.world, x, z) < 5 : x > g.x0 - 5 && x < g.x1 + 5 && z > g.zN - 4 && z < g.zS + (g.box ? 4 : 10)));
       const fh = flats.find((f) => coex(pr, f) && ringsDist(f.rings, x, z) < 2); if (fh) fail(`작은 종이(${p.kind}, x ${p.x}, z ${p.z})가 바닥에 표시한 건물 ${fh.b.id}에 닿습니다. 그 건물 밖으로 2mm 넘게 떼어 놓습니다`);
       if (hit) fail(`작은 종이(${p.kind}, x ${p.x}, z ${p.z})가 건물 ${hit.id}에 닿습니다. 카드에서 건물 옆으로 5mm, 앞으로 ${hit.box ? 4 : 10}mm 넘게 떼어 놓습니다`);
-      prop(LY, `pr${i}`, p.kind, x, z, p.color ? saek(nearSaek(p.color, { noMetal: true })) : null, p.size || 1);
+      prop(LY, `pr${i}`, p.kind, x, z, p.color ? saek(nearSaek(p.color, { noMetal: true })) : null, p.size || 1, !!def.snow);
       if (ERAS && (pr.ei > 0 || pr.ui < ERAS.length - 1)) propDyn.push({ t0: tIn(pr.ei), t1: tOut(pr.ui), ps: S.pieces.filter((q) => q.name === `pr${i}` || q.name.startsWith(`pr${i}_`)) }); });
+    // 하늘 종이와 내리는 눈(winter.js)
+    if (def.sky) addSky(S, LY, { W, D, H: skyH, color: saek(nearSaek(def.sky.color || '#80cff0', { noMetal: true })), snow: !!def.snow });
+    const fall = def.snow ? makeSnowfall(S, { W, D, H: skyH, n: Math.round(W * D * Q.snowFlakes) }) : null;
     // ④ 나타나는 차례. 바뀌는 컷이 아니면 모든 건물이 나타난다. 바뀌는 컷이면 그 터에 서는 건물(after)만 앞 건물이 없어진 뒤에 나타나고, 나머지는 처음부터 서 있다
     for (const g of G) (g.box ? Bx[g.k].place() : Px[g.k].set(90));
     // ⑥ 건물이 나타나는 컷에서는 바닥 구역의 색종이가 조각으로 채우기로 놓인다(구역마다 0.15초씩 늦게 시작). 바뀌는 컷에서는 바닥도 처음부터 있다
@@ -905,7 +934,7 @@ export function cut(def) {
         만든_면적이_평면_면적의_90퍼센트보다_작은_건물: PG.filter((g) => g.plan.madeArea < 0.9 * g.plan.dataArea).map((g) => `${g.id}: ${(g.plan.madeArea / g.plan.dataArea).toFixed(2)}`), 이웃과_떼느라_옮긴_변: movedN, 가장_많이_옮긴_거리_mm: +movedMax.toFixed(2),
         벽: planCount.walls, 색종이를_붙이지_않은_벽: planCount.bareWalls, 지붕을_얹는_건물: planCount.roofed, 비탈_대신_평평한_색종이로_덮은_지붕_부분: planCount.flatStrips, 비탈이_하나도_없는_지붕_건물: planCount.roofedNoSlope,
         자료_area의_85퍼센트보다_작은_건물: PG.filter((g) => g.b.area && g.plan.madeArea / (K * K) < 0.85 * g.b.area).map((g) => `${g.id}: 만든 ${(g.plan.madeArea / (K * K)).toFixed(0)}㎡(네모로 나눈 직후 ${(g.plan.decArea / (K * K)).toFixed(0)}㎡), 평면 ${(g.plan.dataArea / (K * K)).toFixed(0)}㎡, area ${g.b.area}㎡`) },
-      이름표: tags, 색을_자료에서_받지_못한_건물: plainN, 벽과_창이_같은_번호여서_창_번호를_바꾼_건물: sameN, 바닥_칸: cells + zoneN, 자료에서_빼고_그리지_않은_건물: (def.left_out || []).map((o) => `${o.id}: ${o.why}`), 자료_바닥_면적의_85퍼센트보다_작게_놓인_건물: G.filter((g) => g.b.area && (g.plan ? g.plan.madeArea / (K * K) : (g.b.x1 - g.b.x0) * (g.b.zS - g.b.zN)) < 0.85 * g.b.area).length + flats.filter((f) => f.b.area && Math.abs(pArea(f.rings[0])) / (K * K) < 0.85 * f.b.area).length, 길: { 길마다: roadEach, 그린_길: LD.length, 폭이_좁아_거른_길: L0.length - LD.length, 기준_폭_m: Q.roadMin, 길_띠: roadCells }, 없어지는_건물: [...gone.map((x) => `${x.g.id}: ${x.how}`), ...rowGone.map((x) => `행각·담장 ${x.r.id}: ${x.how}`)], 색이_다_붙는_초: +A.end().toFixed(2), 색이_다_붙는_프레임: Math.min(N - 1, Math.ceil((+A.end().toFixed(2)) * FPS) + 1),
+      이름표: tags, 색을_자료에서_받지_못한_건물: plainN, 벽과_창이_같은_번호여서_창_번호를_바꾼_건물: sameN, 바닥_칸: cells + zoneN, 하늘_종이: def.sky ? `높이 ${skyH.toFixed(0)}mm` : '', 내리는_눈: fall ? fall.n : 0, 자료에서_빼고_그리지_않은_건물: (def.left_out || []).map((o) => `${o.id}: ${o.why}`), 자료_바닥_면적의_85퍼센트보다_작게_놓인_건물: G.filter((g) => g.b.area && (g.plan ? g.plan.madeArea / (K * K) : (g.b.x1 - g.b.x0) * (g.b.zS - g.b.zN)) < 0.85 * g.b.area).length + flats.filter((f) => f.b.area && Math.abs(pArea(f.rings[0])) / (K * K) < 0.85 * f.b.area).length, 길: { 길마다: roadEach, 그린_길: LD.length, 폭이_좁아_거른_길: L0.length - LD.length, 기준_폭_m: Q.roadMin, 길_띠: roadCells }, 없어지는_건물: [...gone.map((x) => `${x.g.id}: ${x.how}`), ...rowGone.map((x) => `행각·담장 ${x.r.id}: ${x.how}`)], 색이_다_붙는_초: +A.end().toFixed(2), 색이_다_붙는_프레임: Math.min(N - 1, Math.ceil((+A.end().toFixed(2)) * FPS) + 1),
       표: G.map((g) => [g.id, g.b.name || '', g.box ? '접은 상자' : '앞모습 종이', g.why, g.roof, { press: '놓였다가 눌려 붙기', windows: '창 조각 덧붙이기', stack: '아래부터 쌓아 붙이기' }[g.kind]]) }));
     const goneK = new Set(gone.map((x) => x.g.k));
     return (t) => {
@@ -936,6 +965,7 @@ export function cut(def) {
         const u = seg(t, L.at, L.at + 0.3); for (const q of L.ps) { q.p.mesh.visible = u > 0; q.p.nocheck = u < 1; q.p.mesh.matrix.copy(u > 0 && u < 1 ? lift(4 * (1 - smooth(u))).multiply(q.base) : q.base); } }
       for (const x of gone) if (!ERAS || t > x.at) x.set(t);
       for (const x of rowGone) if (t > x.at) x.set(t);
+      if (fall) fall.update(t);
       return { appear: on }; };
   };
   return mod;

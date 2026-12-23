@@ -6,9 +6,9 @@
 
 흰 종이 건물에 색종이가 한 장씩 붙으며 거리가 완성됩니다. 장소를 알려 주면 Claude가 건물 자료를 찾아 장면을 만들고 MP4로 렌더링합니다.
 
-<img src="docs/hero_home.webp" width="100%" alt="한옥 마을이 근대 동네를 거쳐 도시로 바뀌는 동안 한옥 한 채만 그대로 남는 영상">
+<img src="docs/hero_home.webp" width="100%" alt="눈이 내리는 가운데 한옥 마을이 근대 동네를 거쳐 도시로 바뀌는 동안 한옥 한 채만 그대로 남는 영상">
 
-**남은 한옥 한 채**: 동네가 두 번 바뀌는 동안 「우리 집」만 그대로 남습니다.<br><sub>가상의 동네 · 16초 영상(1920×1080)을 1.6배속으로 재생 · 프레임 480장 렌더링에 29초(Apple M4)</sub>
+**남은 한옥 한 채**: 눈이 내리고 동네가 두 번 바뀌는 동안 「우리 집」만 그대로 남습니다.<br><sub>가상의 동네 · 16초 영상(1920×1080)을 1.6배속으로 재생 · 프레임 480장 렌더링에 35초(Apple M4)</sub>
 
 - **별도의 API 키가 필요 없습니다.** 이미지·영상 생성 AI를 쓰지 않고 three.js 코드로 그립니다.
 - **원하는 부분만 고칠 수 있습니다.** 건물 한 채의 색이나 높이만 바꿔 다시 렌더링하면 됩니다.
@@ -50,6 +50,12 @@
 <sub>왼쪽부터 타기 · 떼기 · 흩어지기 · 내려가기</sub>
 
 건물마다 사라지는 방식을 고를 수 있습니다. 불이 난 건물은 타들어 가고, 철거 과정을 보여 줄 때는 색종이를 한 겹씩 벗깁니다. 순식간에 무너진 건물은 조각으로 흩어지고, 시대가 바뀔 때는 카드 속으로 조용히 내려갑니다. 고르지 않으면 상황에 맞는 방식이 자동으로 정해집니다.
+
+### 눈 내리는 겨울 풍경
+
+![남색 하늘 종이 앞에 눈 쌓인 한옥과 전나무, 눈사람이 있는 화면](docs/snow.jpg)
+
+`snow: true`를 적으면 작게 오린 흰 종이가 뒤집히며 내리고, 지붕과 나무, 차에 눈이 쌓입니다. 사람들은 모자와 목도리를 합니다. `sky`를 적으면 장면 뒤에 색종이 하늘이 생깁니다. 맑은 날에는 구름을, 눈 오는 날에는 눈송이를 붙입니다.
 
 ### 한옥과 궁궐까지
 
@@ -119,7 +125,7 @@ python scripts/shoot.py examples/cut_block.js --still 0 150 269
 ```bash
 python scripts/update.py --check      # 새 판이 있는지 확인
 python scripts/update.py              # 최신 판으로 업데이트
-python scripts/update.py --to 0.21.0  # 원하는 판으로 바꾸기
+python scripts/update.py --to 0.22.0  # 원하는 판으로 바꾸기
 ```
 
 Claude에게 스킬을 업데이트해 달라고 해도 됩니다. 직접 만든 장면과 렌더링 결과는 그대로 남습니다. 스킬 파일을 직접 고쳤다면 덮어쓰지 않고, 고친 파일을 알려 준 뒤 멈춥니다.
@@ -180,7 +186,7 @@ python scripts/shoot.py my_scene.js
 
 ### 예제
 
-- [hero_home.js](examples/hero_home.js): 한옥 한 채가 남는 동네의 변화(README 첫 영상)
+- [hero_home.js](examples/hero_home.js): 눈 내리는 동네에서 한옥 한 채가 남는 이야기(README 첫 영상)
 - [cut_block.js](examples/cut_block.js): 거리가 완성되는 장면
 - [cut_change.js](examples/cut_change.js): 옛 건물이 새 건물로 바뀌는 장면
 - [t_cut_eras_tower.js](examples/tests/t_cut_eras_tower.js): 여러 시기를 잇는 장면

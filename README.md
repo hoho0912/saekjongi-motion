@@ -6,9 +6,9 @@
 
 White paper buildings rise from a card, and colored paper is glued on piece by piece until the street is finished. Name a place, and Claude looks up the building data, builds the scene and renders an MP4.
 
-<img src="docs/hero_home.webp" width="100%" alt="A hanok village becomes an early modern town and then a city, while one hanok stays where it is">
+<img src="docs/hero_home.webp" width="100%" alt="In falling snow, a hanok village becomes an early modern town and then a city, while one hanok stays where it is">
 
-**The one house that stayed.** The neighborhood changes twice, but 우리 집 ("our home"), a *hanok* or traditional Korean house, is still there.<br><sub>Fictional neighborhood · 16 s video (1920×1080) played at 1.6× · 480 frames rendered in 29 s on an Apple M4</sub>
+**The one house that stayed.** Snow falls and the neighborhood changes twice, but 우리 집 ("our home"), a *hanok* or traditional Korean house, is still there.<br><sub>Fictional neighborhood · 16 s video (1920×1080) played at 1.6× · 480 frames rendered in 35 s on an Apple M4</sub>
 
 - **No extra API key.** Every frame is drawn with three.js code, not an image or video model.
 - **Easy to change.** Edit the color or height of one building and render again.
@@ -48,6 +48,12 @@ Split a scene into periods, and old buildings leave as new ones arrive. Roads, y
 <img src="docs/gone_how_en.webp" width="100%" alt="Four buildings disappear in different ways: burn, peel, scatter and sink">
 
 Choose an exit that fits the story. A building lost to fire burns away. A demolition peels off its paper layer by layer. A sudden collapse scatters into pieces. When an era simply ends, the building sinks quietly into the card. If you don't choose, a suitable one is picked for you.
+
+### Snowy winter scenes
+
+![Snow falls on hanok roofs, fir trees and a snowman in front of a deep blue paper sky](docs/snow.jpg)
+
+Add `snow: true` and small white paper flakes tumble down while snow covers the roofs, trees and cars. People put on hats and scarves. `sky` stands a sheet of colored paper behind the scene, with clouds on a clear day and snowflakes on a snowy one.
 
 ### Hanok and palaces
 
@@ -117,7 +123,7 @@ Run these in the skill folder:
 ```bash
 python scripts/update.py --check      # is there a newer version?
 python scripts/update.py              # update to the latest version
-python scripts/update.py --to 0.21.0  # switch to a specific version
+python scripts/update.py --to 0.22.0  # switch to a specific version
 ```
 
 You can also just ask Claude to update the skill. Scenes you made and rendered files are kept. If you have changed the skill's own files, the update stops and lists them instead of overwriting them.
@@ -180,7 +186,7 @@ python scripts/shoot.py my_scene.js
 
 ### Examples
 
-- [hero_home.js](examples/hero_home.js): the neighborhood where one hanok stays
+- [hero_home.js](examples/hero_home.js): the snowy neighborhood where one hanok stays
 - [cut_block.js](examples/cut_block.js): a street being built
 - [cut_change.js](examples/cut_change.js): an old building replaced by a new one
 - [t_cut_eras_tower.js](examples/tests/t_cut_eras_tower.js): several periods in one scene

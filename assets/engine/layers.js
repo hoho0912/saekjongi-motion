@@ -338,12 +338,13 @@ export function makeLayers(S, opt = {}) {
   const _band = (poly, xa, xb, ya, yb) => _clip(_clip(_clip(_clip(poly, 1, ya, true), 1, yb, false), 0, xa, true), 0, xb, false);
   // 색종이 1장의 윤곽 poly를 높이 yb～yt에서 rows줄, 폭 tw의 칸으로 잘라 종이 P에 붙인다(기와, 돌덩이, 박석). 줄마다 반 칸씩 어긋난다.
   // q.ply: 맨 아래 줄의 장 수(기본 2: 바탕 색종이 위에 붙일 때. 흰 종이에 바로 붙이면 1), q.lap: true면 위 줄일수록 한 장씩 높여 아래 줄 위에 겹친다(기와. 기본), false면 모든 줄이 같은 높이다(돌덩이),
+  // color: 색 값, 또는 줄과 칸을 받아 색 값을 돌려주는 함수(지붕에 쌓인 눈)
   // q.gap: 칸 사이의 틈(기본 0.35). 넓이가 0.5mm²보다 작은 조각은 붙이지 않는다
   const tiles = (P, tag, poly, yb, yt, rows, tw, color, q = {}) => {
     const ply0 = q.ply ?? 2, gap = q.gap ?? 0.35, lap = q.lap ?? true, xs = poly.map((p) => p[0]), xa = Math.min(...xs), xb = Math.max(...xs), rh = (yt - yb) / rows;
     for (let r = 0; r < rows; r++) { const off = r % 2 ? tw / 2 : 0;
       for (let x = xa - off, c = 0; x < xb; x += tw, c++) { const g = _band(poly, x + gap / 2, x + tw - gap / 2, yb + r * rh + (r && lap ? -0.25 : 0.12), yb + (r + 1) * rh - 0.12);
-        if (g.length >= 3 && Math.abs(area2(g)) / 2 > 0.5) stick(P, `${tag}_${r}_${c}`, g, color, { ply: ply0 + (lap ? r : 0) }); } }
+        if (g.length >= 3 && Math.abs(area2(g)) / 2 > 0.5) stick(P, `${tag}_${r}_${c}`, g, typeof color === 'function' ? color(r, c) : color, { ply: ply0 + (lap ? r : 0) }); } }
     return P;
   };
   // 바닥에 색종이 여러 장을 조금씩 띄워 이어 붙인다(마당, 광장, 밭). x0～x1, zN(북)～zS(남)를 cols칸 rows줄로 나누고, 나누는 선을 씨앗 q.seed로 조금씩 옮긴다(언제 찍어도 같다).
@@ -533,7 +534,7 @@ export function makeLayers(S, opt = {}) {
     const pieces = faces.map(([k, O, xd, yd, pts]) => {
       const P = white(`${name}_${k}`, pts), ys = pts.map((p) => p[1]), y1 = Math.max(...ys), sh = pts.map(([x, y]) => [x * 0.97, y * 0.96 + 0.25]);
       stick(P, 'bed', pts.map(([x, y]) => [x * 0.99, y * 0.99 + 0.1]), q.bed ?? '#231f20');
-      tiles(P, 't', sh, 0.35, y1 * 0.96 + 0.15, rows, tw, q.tile ?? '#989698', { lap });
+      tiles(P, 't', sh, 0.35, y1 * 0.96 + 0.15, rows, tw, typeof q.tile === 'function' ? (r, c) => q.tile(k, r, c) : q.tile ?? '#989698', { lap });
       B.attach('top', P, frame(O, xd, yd)); return P; });
     return { pieces, h, eave: e };
   };
@@ -564,7 +565,7 @@ export function makeLayers(S, opt = {}) {
     }
     const pieces = faces.map(([k, O, xd, yd, pts]) => { const P = white(`${name}_${k}`, pts), ys = pts.map((p) => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
       stick(P, 'bed', inset(pts, pts.map(() => 0.3)), q.bed ?? '#231f20');
-      tiles(P, 't', inset(pts, pts.map(() => 0.6)), y0 + 0.5, y1 - 0.4, Math.max(1, Math.round(rows * (y1 - y0) / Ls)), tw, q.tile ?? '#989698', { lap: false });
+      tiles(P, 't', inset(pts, pts.map(() => 0.6)), y0 + 0.5, y1 - 0.4, Math.max(1, Math.round(rows * (y1 - y0) / Ls)), tw, typeof q.tile === 'function' ? (r, c) => q.tile(k, r, c) : q.tile ?? '#989698', { lap: false });
       B.attach('top', P, frame(O, xd, yd)); return P; });
     // 세모(맞배의 박공은 벽 위, 팔작의 합각은 xg 안쪽): 비탈 밑면보다 낮게 두고 색종이를 1장 붙인다
     const tri = (k, sg, xpos, ybase, half, apex) => { const pts = [[-half, ybase], [half, ybase], [0, apex]], P = white(`${name}_${k}`, pts);
