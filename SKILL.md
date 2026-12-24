@@ -1,8 +1,8 @@
 ---
 name: saekjongi-motion
-description: Makes short animations of buildings and streets as white paper models covered with cut-and-glued Korean colored paper (saekjongi), rendered to video with three.js code. Use when the user asks, in any language, for a colored-paper, cut-paper or paper pop-up video of real or fictional buildings, such as a street, hanok village or palace appearing piece by piece, or an old building giving way to a new one. Reply in the user's language. 흰 종이로 만든 건물에 종이나라 25색 색종이를 오려 붙여 색을 넣는 짧은 종이 팝업 컷을 코드(three.js)로 만든다. 부르는 때 — 길가나 블록에 늘어선 건물, 궁궐과 한옥, 같은 곳의 옛 건물이 없어지고 지금 건물이 나타나는 컷, 「색종이를 붙인 종이로 건물을 보여 주는 컷」을 만들거나 고칠 때. 부르지 않는 때(not for) — 책을 펼치거나 세우는 장면(popup-stage-book), 지도 위를 카메라가 길게 지나가는 장면(popup-map), 인쇄한 카드와 좁은 초점의 미니어처(paper-miniature-video, papercraft), 사진이나 도면을 그대로 보여 주는 장면, 실제로 접어 만드는 도안.
+description: Makes short animations of buildings and streets as white paper models covered with cut-and-glued Korean colored paper (saekjongi), rendered to video with three.js code. Use when the user asks, in any language, for a colored-paper, cut-paper or paper pop-up video of real or fictional buildings, such as a street, hanok village or palace appearing piece by piece, or an old building giving way to a new one, or when they give a street photo to turn into such a scene. Reply in the user's language. 흰 종이로 만든 건물에 종이나라 25색 색종이를 오려 붙여 색을 넣는 짧은 종이 팝업 컷을 코드(three.js)로 만든다. 부르는 때 — 거리 사진을 색종이 거리로 바꿀 때, 길가나 블록에 늘어선 건물, 궁궐과 한옥, 같은 곳의 옛 건물이 없어지고 지금 건물이 나타나는 컷, 「색종이를 붙인 종이로 건물을 보여 주는 컷」을 만들거나 고칠 때. 부르지 않는 때(not for) — 책을 펼치거나 세우는 장면(popup-stage-book), 지도 위를 카메라가 길게 지나가는 장면(popup-map), 인쇄한 카드와 좁은 초점의 미니어처(paper-miniature-video, papercraft), 사진이나 도면을 그대로 보여 주는 장면, 실제로 접어 만드는 도안.
 metadata:
-  version: "0.22.0"
+  version: "0.23.0"
 ---
 
 # 색종이 팝업 모션그래픽 (saekjongi-motion)
@@ -74,21 +74,41 @@ export default cut({ title: '컷 이름', seconds: 9, scale: 1.2,
 | `flat` | `true`면 그 건물을 세우지 않고 바닥에 표시한다. 엔진이 그 건물의 윤곽 안을 벽 색(`wall`, 없으면 20 밝은회색) 색종이 띠로 채워 붙이고, `label`이 있으면 띠 위에 이름표를 놓는다(놓는 곳은 위 「이름표를 놓는 방식」). 높이를 쓰지 않으므로 `h`는 적지 않아도 된다. 세우는 건물의 칼집, 붙인 부분, 행각, 구역, 이름표에 닿는 곳은 띠를 비운다. 처음부터 놓여 있고 나타나는 움직임은 없다. `gone`, `after`, `passage`, `replaced`, `west`, `east`, `bays`는 함께 적지 않는다 |
 | `left_out` | 자료에 있는데 장면에 넣지 않은 건물: `[{ id, why: '뺀 까닭' }]`. `shoot.py`가 수와 까닭을 출력한다. 건물이 있는 곳을 빈 터로 두지 않으므로, 세우지 않는 건물은 여기에 적어 빼기보다 `flat`으로 바닥에 표시한다 |
 | `eras` | 한 카드에서 여러 시기의 변화를 차례로 보여 줄 때 적는 시기 이름 목록(2개 이상, 예: `['창건', '확장', '현재']`). 적으면 건물, 행각·담장, 바닥 구역·길(`ground`), 작은 종이(`props`)에 `era`(나타나는 시기, 생략하면 첫 시기)와 `until`(머무는 마지막 시기, 마지막 시기까지 남으면 생략), 건물에 `untilWhy`(`'헐림'` 또는 `'불탐'`)와 `untilHow`(없어지는 방식: `'타기'`, `'떼기'`, `'흩어지기'`, `'내려가기'`)를 적을 수 있다. 행각·담장에는 `untilHow`를 `'타기'`, `'흩어지기'`, `'내려가기'` 가운데 적는다(적지 않으면 내려가기). `gone`·`after`와 함께 쓰지 않는다 |
-| `roof`, `roofColor` | 자료에서 읽은 지붕: `flat` 평지붕, `hip` 우진각, `gable` 맞배, `hipgable` 팔작, `hall2` 2단 기와지붕의 문·전각(양옆이 행각이나 이웃 건물에 맞닿은 앞모습 종이로만. `bays`에 정면 칸 수). 적지 않으면 평지붕. 사진에서 지붕 색을 읽었으면 `roofColor`(`'#rrggbb'`)로 적는다 |
+| `roof`, `roofColor` | 자료에서 읽은 지붕: `flat` 평지붕, `vault` 둥근 지붕(앞에서 보면 반타원), `hip` 우진각, `gable` 맞배, `hipgable` 팔작, `hall2` 2단 기와지붕의 문·전각(양옆이 행각이나 이웃 건물에 맞닿은 앞모습 종이로만. `bays`에 정면 칸 수). 적지 않으면 평지붕. 사진에서 지붕 색을 읽었으면 `roofColor`(`'#rrggbb'`)로 적는다 |
 | `tower` | 건물 중앙의 시계탑·돔 탑: `{ w, d, h, dome, clock, roofColor }`. `w`·`d`는 탑의 가로·세로(m), `h`는 땅에서 탑 꼭대기까지의 높이(m, 건물 `h`보다 커야 한다), `dome`은 둥근 돔 여부, `clock`은 시계판 여부, `roofColor`는 탑 지붕 색(`'#rrggbb'`). 바닥 표시 건물(`flat`)에는 적지 않는다 |
 | `wall`, `glass`, `shop` | 사진에서 정한 벽, 창, 1층의 색. 사진을 보지 않은 건물은 적지 않는다(엔진이 「색을 자료에서 받지 못한 건물」로 센다). `wallName`은 사진에서 그 벽을 색 이름으로 부를 때의 갈래(빨강, 주황, 노랑, 초록, 파랑, 보라, 분홍, 갈색, 무채색, 금속 가운데 하나) |
+| `front` | 평지붕과 둥근 지붕 건물의 창의 짜임: `grid` 네모 창(기본), `bands` 가로 띠 창, `fins` 세로줄, `curtain` 유리벽(가는 틀), `small` 작은 창이 촘촘한 벽, `plain` 창이 없는 벽 |
+| `zones` | 층마다 색이나 짜임이 다른 평지붕 건물: 아래부터 `[{ h, wall, glass, front }, …]`. `h`는 그 부분이 끝나는 높이(m)이고 맨 위에는 적지 않는다. 적지 않은 색과 짜임은 건물의 것을 쓴다 |
+| `signs` | 간판: `[{ side, at, y, h, w, text, color, ink, vertical }]`. `side`는 붙는 벽이 보는 쪽(`south`, `west`, `east`) 또는 `roof`(옥상에 세우는 판), `at`은 벽의 왼쪽 끝 0에서 오른쪽 끝 1, `y`는 간판 가운데의 높이(m), `h`와 `w`는 세로와 가로(m), `color`는 바탕(적지 않으면 글자만 붙인다), `ink`는 글자 색이다. `vertical`이면 세로로 쓴다. `colors`로 여러 색의 띠를, 옥상 판은 `back`으로 앞 벽에서 물러난 거리(m)를 적는다. `hide: true`면 그 간판의 글자를 빼고 같은 크기의 네모 색종이로 바꾼다 |
+| `hideNames` | 이름을 가린다. 사용자가 이름을 빼거나 가려 달라고 했을 때 적는다. `true`면 화면의 모든 이름을, `['건물 id', …]`면 적은 건물만 가린다(길가의 표지판은 `'board'`). 간판은 자리와 크기를 그대로 두고 글자 대신 네모 색종이 1장이 되고, 이름표(`label`)는 붙지 않고, 표지판은 빈 판이 된다. `text`는 간판의 크기를 정하는 데 쓰므로 지우지 않는다 |
 | `west`, `east` | 그 옆에 있는 것: `building`, `row`(행각), `road`, `yard`, `water`. 적지 않으면 엔진이 윤곽의 간격으로 계산한다 |
 | `passage`, `replaced`, `gone`, `after` | 통로·길·물길이 닿는 건물, 없어진 뒤 그 터에 다른 건물이 서는 건물, 이 컷에서 없어지는 건물(`{ at: 초, why: '헐림' 또는 '불탐', how: 없어지는 방식 }`. `how`는 `'타기'`, `'떼기'`, `'흩어지기'`, `'내려가기'` 가운데 하나이고 적지 않아도 된다. 그 터에 다음 건물이 서는 건물에는 `'떼기'`를 쓰지 못한다), 없어지는 건물의 터에 서는 건물(`after`에 그 건물의 `id`) |
 | `rows` | 행각과 담장: `id`, `kind`가 `row`(행각, 회랑)나 `wall`(담장), 윤곽과 높이, 벽과 지붕의 색(`wall`, `wallName`, `roof`), 표에 적히는 이름 `name`. 앞뒤로 긴 것은 용마루에서 접은 종이로, 좌우로 긴 것은 낮고 긴 종이로 엔진이 세운다. 처음부터 서 있으며, `eras` 컷에서는 `until`을 적어 중간 시기에 없어지게 할 수 있다 |
 | `label` | 이름표에 적는 글자. 그 컷 원고 문장의 낱말 그대로 쓴다. `name`은 표에만 적히는 건물 이름이다 |
+| `ground`의 `mark` | 길에 칠한 선: `{ kind: 'mark', line, width, dash, color }`. `dash`는 [칠한 길이, 띄운 길이](m). 횡단보도는 길을 가로지르는 넓은 선(`width` 3～4)을 `dash: [0.6, 0.6]`으로 끊어 적는다 |
 | `ground` | 바닥 구역: `road`, `walk`, `yard`, `grass`, `water`와 윤곽(네모 `x0`, `x1`, `zN`, `zS`, 또는 꺾은선 `line: [[x, z], …]`과 폭 `width`(m)). 사진에서 정한 색 `color`(`#rrggbb`)와 그 갈래 `colorName`, 바닥에 적는 이름 `label`을 줄 수 있다. 꺾은선 길의 폭은 자료(지도 자료의 폭 값)에 있으면 그 값, 없으면 `values.json` 「컷_자료」의 「길_종류별_폭_m」으로 적는다. 큰길이 아닌 길에 `label`을 붙일지는 Claude가 그 컷의 원고로 정한다 |
 | `snow` | `true`면 눈이 내리고 쌓인 겨울 장면이다. 엔진이 작게 오린 흰 종이를 컷 내내 떨어뜨리고, 기와지붕의 윗줄과 평지붕, 나무, 차에 하양 색종이를 붙이고, 바닥의 빈 곳을 하양으로 덮고, 사람에게 모자와 목도리를 붙인다. 눈이 지붕에 닿아 점점 쌓이는 움직임은 없다(쌓인 눈은 지붕의 색종이가 붙을 때 함께 붙는다) |
 | `sky` | 카드 북쪽 가장자리에 세우는 하늘 종이: `{ color, h }`. `color`는 하늘 색(`#rrggbb`, 적지 않으면 연파랑), `h`는 높이(m, 적지 않으면 가장 높은 건물의 1.2배). `snow`와 함께 적으면 눈 덮인 언덕과 눈송이를, 아니면 구름을 붙인다. 내리는 눈은 하늘이 남색(`#01509d`)일 때 잘 보인다. 끝 카메라에서 하늘 종이의 윗변이 화면 밖이면 엔진 경고로 센다 |
-| `props` | 작은 종이: `kind`(`tree` 나무, `fir` 전나무, `car` 차, `person` 사람, `snowman` 눈사람)와 놓인 곳 `x`, `z`(m). 색 `color`(`#rrggbb`)와 크기의 배수 `size`를 줄 수 있다. 건물에 닿으면 엔진이 멈춘다 |
+| `props` | 작은 종이: `kind`(`tree` 나무, `fir` 전나무, `pine` 소나무, `baretree` 잎이 진 나무, `car` 차, `bus` 버스, `person` 사람, `snowman` 눈사람, `board` 표지판)와 놓인 곳 `x`, `z`(m). 색 `color`(`#rrggbb`)와 크기의 배수 `size`를 줄 수 있다. 차와 버스는 `view`를 `front`로 적으면 앞모습이고, 표지판에는 `text`를 적는다. 건물에 닿으면 엔진이 멈춘다 |
 | `camera` | 가까운 화면 `from`에서 `mid`를 거쳐 카드 전체 화면 `to`까지 끝까지 움직인다. `from`은 색종이의 흰 테두리와 그림자가 보이는 거리로 준다(카드 전체를 담지 않는다). 건물이 나타나는 컷에서 `from`에 머무는 시간은 엔진이 정한다(위 「카메라가 머무는 시간」). 화면마다 `fov`(화각), `az`(옆으로 돈 각도), `el`(높이각), `dist`(거리, mm), `target`(보는 점 [x, y, z], mm)을 모두 적는다. 이 밖의 칸(`um` 등)은 받지 않는다. `from`의 보는 점이 카드 밖이거나 `to` 화면에 카드 네 모서리가 다 들어오지 않으면 찍기 전에 멈춘다(참고 문서 「화면 규칙」의 카드 가장자리 4변). 끝 카메라에서, 또는 카메라가 `mid`를 지난 뒤의 프레임에서 다 올라온 건물의 꼭대기가 화면 밖으로 나가면 엔진 경고로 센다 |
-| `values` | 카드 여백, 바닥 칸의 크기, 이름표 글자 높이, 간격과 남기는 시간(`margin`, `cell`, `field`, `tagSize`, `paperStep`, `boxStep`, `tail`)만 컷에서 바꿀 수 있다. 만드는 법과 붙이는 동작을 가르는 값은 컷에서 바꾸지 못한다 |
+| `camera`의 `photo` | `from`, `mid` 대신 적는 사진과 같은 화면: `{ x, z, y, look, tilt, rise, fov, hold }`. `x`, `z`는 찍은 곳(m), `y`는 눈높이(m, 적지 않으면 1.6), `look`은 본 방향(도, 0이 북쪽. 60도 안), `tilt`는 카메라를 위로 든 각도, `rise`는 카메라를 눕히지 않고 화면만 위로 옮긴 비율(건물의 세로선이 나란한 사진), `fov`는 세로 화각이다. 카메라가 그 화면에 머물고, `to`를 함께 적으면 색이 다 붙고 `hold`초(적지 않으면 1.5) 머문 뒤 카드 전체 화면으로 물러난다. 물러나는 데 6초 넘게 남도록 `seconds`를 잡는다(짧으면 빨라 보인다. 3초가 안 되면 엔진이 멈춘다). 이 화면에서는 건물이 1.7배 천천히 나타난다(`values`의 `pace`). 이 화면에서는 하늘 종이가 화면을 덮게 넓어지고 그림자를 받지 않으며, 작은 종이가 실제 크기로 줄어 카메라를 본다(`size`는 그 배수) |
+| `values` | 나타나는 시간의 배수, 카드 여백, 바닥 칸의 크기, 이름표 글자 높이, 간격과 남기는 시간(`pace`, `margin`, `cell`, `field`, `tagSize`, `paperStep`, `boxStep`, `tail`)만 컷에서 바꿀 수 있다. 만드는 법과 붙이는 동작을 가르는 값은 컷에서 바꾸지 못한다 |
 
 자료가 빠지거나 표에 없는 칸을 적으면 엔진이 찍기 전에 오류로 멈춘다. 오류의 글을 읽고 자료를 고친다.
+
+## 사진 1장에서 시작할 때
+
+사용자가 거리 사진을 주면 이 차례로 장면 파일을 만들고, 그 뒤는 「새 컷을 만드는 차례」 3번부터 잇는다.
+
+1. 사진을 열어 본다. 지평선의 높이(길이 멀리 사라지는 점, 위 0 아래 1)와, 건물의 세로선이 나란한지를 읽는다.
+2. `python scripts/from_photo.py 사진.jpg -o 장면.js --horizon <지평선>`(세로선이 나란하면 `--straight`)으로 초안을 만든다. 사진 파일의 위치와 방향, 렌즈 정보로 건물 윤곽과 높이, 길을 오픈스트리트맵에서 받아 적는다. 찍은 곳의 좌표가 지도 서버로 나간다(사진은 나가지 않는다). 사용자의 집처럼 알리고 싶지 않을 수 있는 곳이면 먼저 묻는다.
+3. 사진에 위치가 없으면 어디에서 찍었는지 사용자에게 묻고 `--lat`, `--lon`, `--heading`으로 적는다. 장소를 알 수 없으면 사진에서 층수를 세어 높이를 추정하되, 건물마다 `note`에 「추정」이라고 적고 보고에서 크기가 추정이라고 밝힌다. 추정은 장소를 알 수 없을 때만 쓴다.
+4. 정지 화면을 사진과 나란히 놓고 본다. 건물이 좌우나 앞뒤로 어긋나면 `--right`, `--forward`로 찍은 곳을 옮기고, 방향이 틀리면 `--heading`으로 적어 다시 만든다. 사진의 위치는 몇 m, 나침반 방향은 10도 넘게 틀릴 수 있다.
+5. 사진에서 건물마다 벽(`wall`), 창(`glass`), 1층(`shop`)의 색과 지붕을 읽고, 창의 짜임(`front`), 층마다 다른 색(`zones`), 간판과 옥상 광고판(`signs`)을 적는다. 차선과 횡단보도(`ground`의 `mark`), 나무(겨울이면 `baretree`), 차와 버스(사진에서 보이는 쪽으로 `view`), 표지판(`board`), 사람을 보이는 곳에 놓는다. 사람은 옷 색만 옮기고 누구인지 알아볼 것은 옮기지 않는다. 간판은 읽히는 이름을 글자로만 옮기고 회사 로고의 그림은 옮기지 않는다. 사용자가 이름을 가려 달라고 하면 `hideNames`를 적는다. 장면 파일까지 공개한다면 `text`, `name`, `title`, `source`와 주석에 남은 이름도 지운다(`text`는 글자 수가 같은 다른 글자로 바꾼다).
+6. 만든 영상을 실제 빠르기로 처음부터 끝까지 본다. 건물이 화면을 크게 차지하면 같은 시간도 빨라 보인다. 빨라 보이면 `values`의 `pace`와 `seconds`를 함께 늘린다. 문서에 넣는 움직이는 그림도 빨리 돌리지 않는다.
+7. 사진을 영상이나 문서에 함께 쓰면 사진의 출처와 사용 조건을, 지도 자료는 © OpenStreetMap contributors 를 표시한다.
+
+다 적은 뒤 사진과 정지 화면을 나란히 놓고, 다르게 보이는 것을 적어 고친다. 고칠 칸이 없는 것은 「맨 먼저 지키는 것」 2번대로 엔진에 더한다.
 
 ## 새 컷을 만드는 차례
 
@@ -96,7 +116,7 @@ export default cut({ title: '컷 이름', seconds: 9, scale: 1.2,
 
 1. 그곳에 있는 것을 자료에서 받는다. 건물의 윤곽과 높이는 공개 건물 자료에서, 색과 지붕은 사진에서, 이름과 놓인 차례는 글 자료나 지도에서 받는다. 건물이 있는 범위의 길은 지도 자료에서 받아 꺾은선 길로 모두 적는다(폭으로 거르는 것은 엔진이 한다). 원고가 지금이 아닌 때를 말하는 컷이면 그때 그곳에 있던 것을 자료에서 확인한다. 확인하지 못한 것은 장면 파일 맨 위 주석에 「미확인」으로 적는다. 한 컷에는 정보 1가지만 담는다.
 2. 장면 파일을 `cut()` 자료로 쓴다(위 「장면 파일」). 컷 명세 `assets/cut_spec.md`는 건물마다 자료의 근거를 적는 데 쓴다.
-3. 정지 화면을 찍는다: `python scripts/shoot.py <장면 파일> --still 0 <색이 다 붙은 뒤의 프레임> <마지막>`(파이썬과 설치물은 `README.md`). `shoot.py`가 「색이 다 붙는 때」를 초와 프레임 번호로 출력한다. 그 번호보다 앞의 프레임에는 색종이가 벽에서 떠 있고 이름표가 아직 없으므로, 다 만든 모습을 보는 화면으로 쓰지 않는다. 출력의 겹침, 25색 밖의 색, 경고가 0이어야 한다. 화면을 열어 참고 문서 「찍기」의 품질 표로 판정한다.
+3. 정지 화면을 찍는다: `python scripts/shoot.py <장면 파일> --still 0 <색종이가 붙는 구간의 프레임 4장 넘게> <색이 다 붙은 뒤의 프레임> <마지막>`(파이썬과 설치물은 `README.md`). `shoot.py`가 「색종이가 붙는 구간」과 「색이 다 붙는 때」를 초와 프레임 번호로 출력한다. 붙는 동안의 색종이는 겹침 검사에서 빠지므로 그 구간은 눈으로 본다(품질 표의 「색종이가 벽에 붙는 움직임」). 그 번호보다 앞의 프레임에는 색종이가 벽에서 떠 있고 이름표가 아직 없으므로, 다 만든 모습을 보는 화면으로 쓰지 않는다. 출력의 겹침, 25색 밖의 색, 경고가 0이어야 한다. 화면을 열어 참고 문서 「찍기」의 품질 표로 판정한다.
 4. 이미지컷을 만들어 사용자 검수를 받는다. 이미지컷은 3번의 정지 화면과 같은 것이다(`--still`, 움직임을 보여야 하면 모음 그림 `--sheet`).
    - 담는 것: 만들거나 고치는 컷마다 종이가 다 일어난 프레임. 움직임을 새로 짰거나 움직임에 대한 코멘트·지시를 받았으면 움직이는 가운데 프레임이나 모음 그림을 함께 넣는다.
    - Claude가 통과 조건(겹침 0)과 품질 표로 판정을 끝낸 이미지컷만 보낸다. 판정을 사용자에게 넘기는 단계가 아니다.
@@ -133,15 +153,17 @@ export default cut({ title: '컷 이름', seconds: 9, scale: 1.2,
 | `assets/engine/plan.js` | 평면 건물의 각도 찾기, 네모 부분으로 나누기, 둘레 고리. `cut.js`와 `layers.js`의 `pbox`가 부른다 |
 | `assets/engine/winter.js` | 하늘 종이, 내리는 눈, 쌓인 눈. `cut.js`가 `sky`와 `snow` 칸이 있을 때 부른다 |
 | `scripts/shoot.py` | 찍기, 겹침 검사, 25색 대조, 컷 자료 층 확인과 엔진이 정한 것의 출력. 출력 마지막 줄의 경고 수에는 엔진 경고와 페이지 오류 알림이 함께 든다 |
+| `scripts/from_photo.py` | 거리 사진 1장의 위치와 방향으로 건물과 길을 받아 장면 파일의 초안을 만든다 |
 | `scripts/check_public.py` | 올라갈 파일에서 영문 밖의 파일 이름, 5MB 넘는 파일, 이 컴퓨터의 경로, 작업 기록을 찾는다. 찾는 낱말은 그 파일의 머리 주석에 있다 |
 | `values.json` | 수치. 「컷_자료」가 `cut.js`의 값이다 |
 | `assets/cut_spec.md` | 컷마다 자료의 근거를 적는 틀 |
 | `examples/cut_block.js`, `examples/cut_change.js`, `examples/hero_home.js` | 장면 파일의 본보기(시험 화면): 건물이 나타나는 컷, 바뀌는 컷, 여러 시기를 이어 이야기를 보여 주는 컷(README의 첫 영상) |
+| `examples/photo_street.js` | 거리 사진을 보고 만든 장면: 실제 거리(사진과 같은 화면에서 카드 전체 화면으로). 이름은 `hideNames`로 가렸다 |
 | `references/criteria.md` | 화면의 기준: 이 스킬이 만드는 것, 다른 스킬과의 가름, 하지 않는 것과 대신 하는 것. 화면을 판정할 때와 엔진을 고칠 때 읽는다 |
 | `references/shooting.md` | 찍는 법, 통과 조건, 품질 표. 찍기 전에 읽는다 |
 | `references/screen-rules.md` | 색, 빛, 화면, 이름표, 실제 건물을 옮기는 법. 자료를 받기 전에 읽는다 |
 | `references/standing-paper.md`, `references/devices.md`, `references/layout.md` | 엔진의 낮은 함수와 장치, 배치. 엔진을 고치거나 더할 때 읽는다 |
-| `examples/tests/t_cut_*.js` | 엔진을 고친 뒤 찍어 보는 시험 장면 42개. 위에서 보는 이름표, 없어지는 건물의 이름표와 지붕, 그 터에 서는 상자의 이름표, 카드 남쪽 끝의 이름표, 앞모습 종이가 눕는 곳의 상자, 통로·행각·바닥 갈래, 건물 1채, 꺾은선 길과 하양 색종이(`t_cut_roads.js`), 앞모습 종이 앞의 길과 길 위의 차(`t_cut_roads_paper.js`), 바닥이 정사각형과 거의 정사각형인 우진각 지붕(`t_cut_square_hip.js`), 꺾이는 길의 바깥쪽에서 시작하는 길(`t_cut_roads_tee.js`), 잘못된 자료 5가지. 파일마다 머리 주석에 바라는 결과가 있다 끝 카메라에서 꼭대기가 화면 밖으로 나가는 높은 건물(`t_cut_tall_top.js`, 경고 1개), 앞뒤로 놓인 앞모습 종이(`t_cut_papers_behind.js`), 행각 옆의 평면 건물(`t_cut_plan_by_row.js`), ㄱ자 평면의 빈 안쪽으로 눕는 앞모습 종이(`t_cut_paper_notch.js`), 담장이 선 곳으로 눕는 앞모습 종이(`t_cut_paper_on_row.js`, 찍기 전에 멈춤), 카드보다 긴 이름표(`t_cut_tag_edge.js`), 둘러싸여 이름표를 놓을 곳이 없는 평면 건물(`t_cut_tag_nofit.js`, 경고 1개), 큰 벽 조각이 많은 건물의 색이 다 붙는 때(`t_cut_color_end.js`), 세우지 않고 바닥에 표시하는 건물(`t_cut_flat.js`), 눕는 종이 밑에 놓이는 높이 없는 바닥 표시 건물의 이름표(`t_cut_flat_tag_lie.js`), ㄱ자 바닥 표시 건물의 이름표(`t_cut_flat_tag_notch.js`), 가까이 앞뒤로 놓인 이름표 있는 앞모습 종이(`t_cut_papers_close.js`), 붙일 곳이 남지 않는 앞뒤 종이(`t_cut_papers_too_close.js`, 찍기 전에 멈춤), 눕는 종이 밑의 구역·길 이름표(`t_cut_tags_lie.js`), `mid` 화면에서 꼭대기가 잘리는 높은 건물(`t_cut_mid_top.js`, 경고 1개), 간격을 줄여 일어나는 앞모습 종이(`t_cut_papers_squeeze.js`)와 더 줄일 수 없는 컷 길이(`t_cut_papers_squeeze_short.js`, 찍기 전에 멈춤), 이름표 앞에서 이어지는 도로(`t_cut_road_by_tag.js`), 건물에 가리지 않게 옮기는 구역·길 이름표(`t_cut_tags_hidden.js`), 여러 시기의 등장·철거와 중앙 시계탑(`t_cut_eras_tower.js`), 없어지는 방식 4가지(`t_cut_gone_how.js`, 여러 시기 컷은 `t_cut_eras_how.js`) |
+| `examples/tests/t_cut_*.js` | 엔진을 고친 뒤 찍어 보는 시험 장면 45개. 위에서 보는 이름표, 없어지는 건물의 이름표와 지붕, 그 터에 서는 상자의 이름표, 카드 남쪽 끝의 이름표, 앞모습 종이가 눕는 곳의 상자, 통로·행각·바닥 갈래, 건물 1채, 꺾은선 길과 하양 색종이(`t_cut_roads.js`), 앞모습 종이 앞의 길과 길 위의 차(`t_cut_roads_paper.js`), 바닥이 정사각형과 거의 정사각형인 우진각 지붕(`t_cut_square_hip.js`), 꺾이는 길의 바깥쪽에서 시작하는 길(`t_cut_roads_tee.js`), 잘못된 자료 5가지. 파일마다 머리 주석에 바라는 결과가 있다 끝 카메라에서 꼭대기가 화면 밖으로 나가는 높은 건물(`t_cut_tall_top.js`, 경고 1개), 앞뒤로 놓인 앞모습 종이(`t_cut_papers_behind.js`), 행각 옆의 평면 건물(`t_cut_plan_by_row.js`), ㄱ자 평면의 빈 안쪽으로 눕는 앞모습 종이(`t_cut_paper_notch.js`), 담장이 선 곳으로 눕는 앞모습 종이(`t_cut_paper_on_row.js`, 찍기 전에 멈춤), 카드보다 긴 이름표(`t_cut_tag_edge.js`), 둘러싸여 이름표를 놓을 곳이 없는 평면 건물(`t_cut_tag_nofit.js`, 경고 1개), 큰 벽 조각이 많은 건물의 색이 다 붙는 때(`t_cut_color_end.js`), 세우지 않고 바닥에 표시하는 건물(`t_cut_flat.js`), 눕는 종이 밑에 놓이는 높이 없는 바닥 표시 건물의 이름표(`t_cut_flat_tag_lie.js`), ㄱ자 바닥 표시 건물의 이름표(`t_cut_flat_tag_notch.js`), 가까이 앞뒤로 놓인 이름표 있는 앞모습 종이(`t_cut_papers_close.js`), 붙일 곳이 남지 않는 앞뒤 종이(`t_cut_papers_too_close.js`, 찍기 전에 멈춤), 눕는 종이 밑의 구역·길 이름표(`t_cut_tags_lie.js`), `mid` 화면에서 꼭대기가 잘리는 높은 건물(`t_cut_mid_top.js`, 경고 1개), 간격을 줄여 일어나는 앞모습 종이(`t_cut_papers_squeeze.js`)와 더 줄일 수 없는 컷 길이(`t_cut_papers_squeeze_short.js`, 찍기 전에 멈춤), 이름표 앞에서 이어지는 도로(`t_cut_road_by_tag.js`), 건물에 가리지 않게 옮기는 구역·길 이름표(`t_cut_tags_hidden.js`), 여러 시기의 등장·철거와 중앙 시계탑(`t_cut_eras_tower.js`), 없어지는 방식 4가지(`t_cut_gone_how.js`, 여러 시기 컷은 `t_cut_eras_how.js`) |
 | `examples/tests/t_plan_*.js` | 평면(`plan`) 건물 시험 장면 7개: 돌린 건물과 그 옆의 네모 상자(`t_plan_rot.js`), ㄱ자·ㄷ자·안뜰이 있는 평면(`t_plan_shapes.js`), 각도가 다른 건물이 맞닿은 줄과 기와지붕(`t_plan_touch.js`), 없어지고 서는 평면 건물(`t_plan_gone.js`), 앞모습 종이와 행각 옆의 평면 건물(`t_plan_near_old.js`), 길 구역 안으로 들어오거나 구역 끝에 붙은 평면 건물(`t_plan_zone.js`), 기와 바탕이 많은 높은 한옥(`t_plan_roofbeds.js`). 파일마다 머리 주석에 바라는 결과가 있다 |
 | `examples/`의 나머지 | `cut.js`를 쓰기 전 방식의 본보기와 장치 표본. 엔진을 고칠 때 만드는 법을 본다. 새 컷의 장면 파일을 이 모양으로 쓰지 않는다 |
 | `records/version-history.md`, `records/test-log.md`, `records/body-0.16.0.md` | 판마다 바뀐 것, 찍어 확인한 것, 앞 방식의 본문. 올리지 않는다(이 컴퓨터에만 있다). 새 컷을 만들 때는 읽지 않는다 |

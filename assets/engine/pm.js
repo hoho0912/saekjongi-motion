@@ -150,14 +150,15 @@ function worldBox(p) {
   return b;
 }
 export function checkAll(pieces) {
-  const list = pieces.filter((p) => !p.nocheck), res = [];
-  for (const p of list) { if (!p.segs) prepCheck(p); p.inv = p.mesh.matrix.clone().invert(); p.wb = worldBox(p); }
-  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    const A = list[i], B = list[j];
-    if (!A.wb.intersectsBox(B.wb)) continue;
-    const n = hitsInto(A, B) + hitsInto(B, A);
-    if (n) res.push({ a: A.name, b: B.name, n });
-  }
+  // 앞서 검사한 때와 같은 자리에 있는 두 조각의 결과는 그대로 쓴다(kept). 새로 셈하는 것은 하나라도 움직였거나 새로 나타난 짝이다.
+  //   조각을 서쪽 끝(x)의 차례로 줄 세워, 동쪽 끝이 닿지 않는 조각부터는 보지 않는다. 고르는 짝과 결과는 모든 짝을 하나씩 볼 때와 같다
+  const list = pieces.filter((p) => !p.nocheck), res = [], run = (pieces._run = (pieces._run || 0) + 1), same = (a, b) => { for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false; return true; };
+  list.forEach((p, i) => { p.ci = i; const e = p.mesh.matrix.elements; p.still = p.cRun === run - 1 && p.cE && same(p.cE, e); if (!p.still) { if (!p.segs) prepCheck(p); p.inv = p.mesh.matrix.clone().invert(); p.wb = worldBox(p); p.cE = e.slice(); } p.cRun = run; });
+  const kept = (pieces._hits || []).filter((h) => h.A.still && h.B.still && h.A.cRun === run && h.B.cRun === run), hits = kept.slice();
+  const ord = list.slice().sort((a, b) => a.wb.min.x - b.wb.min.x);
+  for (let i = 0; i < ord.length; i++) { const P = ord[i], mx = P.wb.max.x; for (let j = i + 1; j < ord.length; j++) { const Q2 = ord[j]; if (Q2.wb.min.x > mx) break; if (P.still && Q2.still) continue; if (!P.wb.intersectsBox(Q2.wb)) continue;
+    const [A, B] = P.ci < Q2.ci ? [P, Q2] : [Q2, P], n = hitsInto(A, B) + hitsInto(B, A); if (n) hits.push({ A, B, n }); } }
+  pieces._hits = hits; hits.sort((p, q) => p.A.ci - q.A.ci || p.B.ci - q.B.ci); for (const h of hits) res.push({ a: h.A.name, b: h.B.name, n: h.n });
   return res;
 }
 
@@ -332,9 +333,10 @@ export function makeStage(def = {}) {
 
   S.makeCam = (C) => {
     const c = Object.assign({ fov: 22, az: 18, el: 38, dist: 640, target: [0, 6, 6] }, C);
-    const cam = new THREE.PerspectiveCamera(c.fov, VW / VH, 10, 6000), tg = V(...c.target), a = rad(c.az), e = rad(c.el);
+    const cam = new THREE.PerspectiveCamera(c.fov, VW / VH, c.near || 10, 6000), tg = V(...c.target), a = rad(c.az), e = rad(c.el);
     cam.position.set(tg.x + c.dist * Math.sin(a) * Math.cos(e), tg.y + c.dist * Math.sin(e), tg.z + c.dist * Math.cos(a) * Math.cos(e));
     cam.lookAt(tg); cam.updateMatrixWorld(true); cam.userData.C = c;
+    if (c.rise) cam.setViewOffset(VW, VH, 0, -c.rise * VH, VW, VH);   // 카메라를 눕히지 않고 화면만 위로 옮긴다(건물의 세로선이 나란한 사진)
     return cam;
   };
   return S;

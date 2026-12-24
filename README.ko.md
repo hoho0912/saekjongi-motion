@@ -27,6 +27,14 @@
 
 건물 사진의 색을 입력하면 25색 가운데 가장 비슷한 색종이로 자동 변환됩니다.
 
+### 거리 사진 한 장으로 시작
+
+<img src="docs/photo_street.webp" width="100%" alt="서울의 한 거리가 색종이로 만들어지고, 간판에는 이름 대신 네모 색종이가 붙고, 카메라가 물러나 카드 전체를 보여 주는 영상">
+
+<sub>서울에 있는 실제 거리 · 간판의 이름은 네모 색종이로 가림 · 지도 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · 높이는 층수로 추정 · 참고한 사진은 공개할 수 없어 결과만 실었습니다</sub>
+
+위치 정보가 있는 사진을 Claude에게 주세요. 사진을 찍은 곳 둘레의 건물을 공개 지도에서 받아, 사진과 같은 자리에 세웁니다. 높이도 지도에서 받고, 지도에 없으면 추정합니다. 나머지는 Claude가 사진을 보고 옮깁니다. 색과 창의 모양, 간판, 차선, 나무와 버스까지 색종이로 만듭니다. 실제 이름을 넣고 싶지 않으면 가려 달라고 하세요. 간판의 글자가 네모 색종이로 바뀝니다. 모든 건물에 적용하거나, 원하는 건물만 고를 수 있습니다.
+
 ### 만드는 과정이 곧 볼거리
 
 ![흰 종이, 벽, 창, 완성된 거리의 네 단계](docs/steps.jpg)
@@ -125,7 +133,7 @@ python scripts/shoot.py examples/cut_block.js --still 0 150 269
 ```bash
 python scripts/update.py --check      # 새 판이 있는지 확인
 python scripts/update.py              # 최신 판으로 업데이트
-python scripts/update.py --to 0.22.0  # 원하는 판으로 바꾸기
+python scripts/update.py --to 0.23.0  # 원하는 판으로 바꾸기
 ```
 
 Claude에게 스킬을 업데이트해 달라고 해도 됩니다. 직접 만든 장면과 렌더링 결과는 그대로 남습니다. 스킬 파일을 직접 고쳤다면 덮어쓰지 않고, 고친 파일을 알려 준 뒤 멈춥니다.
@@ -139,6 +147,8 @@ Claude에게 스킬을 업데이트해 달라고 해도 됩니다. 직접 만든
 > 우리 동네 시장 거리를 색종이 팝업 영상으로 만들어 줘. 건물 크기는 오픈스트리트맵을 참고해.
 
 > 옛 기차역이 철거되고 지금의 역이 들어서는 과정을 10초 영상으로 만들어 줘.
+
+> 이 사진 속 거리를 색종이 장면으로 만들어 줘.
 
 > 우리 학교가 1950년대, 1980년대, 지금까지 어떻게 바뀌었는지 차례로 보여 줘.
 
@@ -187,6 +197,7 @@ python scripts/shoot.py my_scene.js
 ### 예제
 
 - [hero_home.js](examples/hero_home.js): 눈 내리는 동네에서 한옥 한 채가 남는 이야기(README 첫 영상)
+- [photo_street.js](examples/photo_street.js): 거리 사진을 보고 만들고 이름을 가린 거리
 - [cut_block.js](examples/cut_block.js): 거리가 완성되는 장면
 - [cut_change.js](examples/cut_change.js): 옛 건물이 새 건물로 바뀌는 장면
 - [t_cut_eras_tower.js](examples/tests/t_cut_eras_tower.js): 여러 시기를 잇는 장면

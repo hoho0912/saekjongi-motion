@@ -71,11 +71,17 @@ def cut_gate(cut_path, info, out, tag):
     print(f"컷 자료 층 cut.js {notes['cut']}")
     print(f"  건물 {notes.get('건물')}채(나타나는 건물 {n}, 처음부터 서 있는 건물 {notes.get('처음부터_서_있는_건물')}), 행각과 담장 {notes.get('행각과_담장')}: 접은 상자 {notes.get('접은_상자')}, 앞모습 종이 {notes.get('앞모습_종이')}")
     print(f"  색종이가 붙는 시각을 엔진이 정한 건물 {col}/{n}(나타나는 건물 가운데), 붙는 조각 {notes.get('붙는_조각')}개, 색이 다 붙는 때 {notes.get('색이_다_붙는_초')}초(프레임 {notes.get('색이_다_붙는_프레임')}부터 다 붙은 모습)")
+    sp = notes.get("색종이가_붙는_구간") or []
+    if sp:  # 붙는 동안의 색종이는 겹침 검사에서 빠진다. 눈으로 볼 프레임을 알려 준다
+        f0, f1 = int(sp[0] * 30) + 1, int(sp[1] * 30)
+        print(f"  색종이가 붙는 구간 {sp[0]}～{sp[2]}초(벽은 {sp[1]}초까지). 눈으로 볼 프레임: --still {' '.join(str(n) for n in range(f0, min(f1, f0 + 60), 4))}")
     print(f"  붙이는 동작: {notes.get('붙이는_동작')}")
     print(f"  이름표 {notes.get('이름표')}, 바닥 색종이 {notes.get('바닥_칸')}장(그 가운데 조각으로 채우기로 놓이는 것 {notes.get('조각으로_채우는_바닥_색종이')}장)")
     fl = notes.get("바닥에_표시한_건물") or []
     if fl:
         print(f"  세우지 않고 바닥에 표시한 건물 {len(fl)}채 {fl[:8]}{' …' if len(fl) > 8 else ''}")
+    if notes.get("간판"):
+        print(f"  간판 {notes['간판']}개(이름을 네모 색종이로 가린 것 {notes.get('이름을_가린_간판') or 0}개)")
     lo, sm = notes.get("자료에서_빼고_그리지_않은_건물") or [], notes.get("자료_바닥_면적의_85퍼센트보다_작게_놓인_건물") or 0
     if lo or sm:  # 자료를 만드는 단계에서 빼거나 줄인 건물을 드러낸다(보고에 그대로 적는다)
         print(f"  자료에서 빼고 그리지 않은 건물 {len(lo)}채 {lo[:8]}{' …' if len(lo) > 8 else ''}, 자료의 바닥 면적보다 작게(85% 미만) 놓인 건물 {sm}채")

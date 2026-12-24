@@ -14,8 +14,9 @@ const hsh = (s) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.
 export const flakeShape = (cx, cy, L, rot = 0) => { const w = L * 0.085, arm = [[0.24, -w / L], [0.5, -w / L], [0.7, -0.27], [0.8, -0.2], [0.66, -w / L], [1, -w / L], [1, w / L], [0.66, w / L], [0.8, 0.2], [0.7, 0.27], [0.5, w / L], [0.24, w / L]], out = [];
   for (let k = 0; k < 6; k++) { const a = rot + k * Math.PI / 3, c = Math.cos(a), s = Math.sin(a); for (const [u, v] of arm) out.push([cx + L * (u * c - v * s), cy + L * (u * s + v * c)]); } return out; };
 // 하늘 종이. W, D: 카드(mm), H: 하늘 종이의 높이(mm), color: 25색 가운데 하나의 색 값
-export function addSky(S, LY, { W, D, H, color, snow }) {
-  const w = W - 12, z = -D / 2 + 0.7, R = rng(20_261_224), P = LY.white('sky', rect(w, H, -w / 2, 0)), X0 = -w / 2 + 1, X1 = w / 2 - 1;
+// w: 하늘 종이의 너비(적지 않으면 카드보다 12mm 좁게). 사진과 같은 화면에서는 cut.js가 화면을 덮는 너비를 준다
+export function addSky(S, LY, { W, D, H, w = W - 12, color, snow }) {
+  const z = -D / 2 + 0.7, R = rng(20_261_224), P = LY.white('sky', rect(w, H, -w / 2, 0)), X0 = -w / 2 + 1, X1 = w / 2 - 1;
   LY.stick(P, 'sheet', rect(w - 2, H - 2, X0, 1), color);
   const hill = (nm, h, amp, ph, c, ply) => { const top = []; for (let i = 0; i <= 24; i++) { const x = X1 - 0.4 - (X1 - X0 - 0.8) * i / 24; top.push([x, h + amp * Math.sin(x * 0.045 + ph) + amp * 0.4 * Math.sin(x * 0.11 + ph * 2)]); }
     LY.stick(P, nm, [[X0 + 0.4, 1.4], [X1 - 0.4, 1.4], ...top], c, { ply }); };
@@ -27,7 +28,7 @@ export function addSky(S, LY, { W, D, H, color, snow }) {
     const n = Math.round(w * H / 1300); for (let i = 0; i < n; i++) { const r = i < n / 3 ? 5.2 : 3.4, p = place(r); if (p) LY.stick(P, `flake${i}`, flakeShape(p[0], p[1], r, R()), saek(19), { ply: 2 }); }
     for (let i = 0; i < n * 3; i++) { const r = 0.6 + 0.5 * R(), p = place(r); if (p) LY.stick(P, `dot${i}`, circle(r, 12, p[0], p[1]), saek(19), { ply: 2 }); }
   } else { const n = Math.max(3, Math.round(w / 45)); for (let i = 0; i < n; i++) { const a = 8 + 5 * R(), x = X0 + a + 3 + (X1 - X0 - 2 * a - 6) * (i + 0.2 + 0.6 * R()) / n, y = H * (0.62 + 0.26 * R()); LY.stick(P, `cloud${i}`, circle(1, 20).map(([u, v]) => [Math.max(X0 + 1, Math.min(X1 - 1, x + u * a)), y + v * a * 0.24]), saek(19), { ply: 2 }); } }
-  LY.upright(P, 0, z, { y: 0.65 }); LY.foot('sky_ft', -w / 2 + 2, w - 4, z, { d: 1.5, y: 0.05 }); return P;
+  LY.upright(P, 0, z, { y: 0.65 }); const f = Math.min(w, W - 12) / 2 - 2; LY.ground('sky_ft', -f, z + 0.6, f, z + 2.1, saek(19)); return P;   // 카드에 붙인 부분은 길 띠(높이 0.27mm)보다 낮게 둔다
 }
 // 내리는 눈. H: 떨어지기 시작하는 높이(mm), n: 장 수
 export function makeSnowfall(S, { W, D, H, n }) {

@@ -27,6 +27,14 @@ White paper buildings rise from a card, and colored paper is glued on piece by p
 
 Walls, windows, columns and roof tiles are all separate pieces of paper. Each one keeps a white edge and a thin shadow, and the edges are slightly uneven, as if cut with scissors. Give it a color from a photo and it picks the closest of the 25 papers.
 
+### Start from a street photo
+
+<img src="docs/photo_street.webp" width="100%" alt="A street in Seoul is built from colored paper, with plain paper rectangles in place of the names on the signs, then the camera pulls back to show the whole card">
+
+<sub>A real street in Seoul, with the names on the signs hidden · map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · heights estimated from floor counts · we could not republish the reference photos, so only the result is shown</sub>
+
+Give Claude a photo with location data. The buildings around that spot come from OpenStreetMap, so they stand where they do in the photo. Heights come from the map too, and are estimated where the map has none. Claude reads the rest from the picture: colors, window styles, signs, lane lines, trees and buses. If you don't want real names in the video, ask Claude to hide them. Signs become plain rectangles of colored paper, for every building or just the ones you pick.
+
 ### The making is the show
 
 ![Four steps: white paper, walls, windows, finished street](docs/steps.jpg)
@@ -123,7 +131,7 @@ Run these in the skill folder:
 ```bash
 python scripts/update.py --check      # is there a newer version?
 python scripts/update.py              # update to the latest version
-python scripts/update.py --to 0.22.0  # switch to a specific version
+python scripts/update.py --to 0.23.0  # switch to a specific version
 ```
 
 You can also just ask Claude to update the skill. Scenes you made and rendered files are kept. If you have changed the skill's own files, the update stops and lists them instead of overwriting them.
@@ -137,6 +145,8 @@ See the [changelog](CHANGELOG.md) for what changed in each version.
 > Make a colored-paper pop-up video of the market street in my town. Use OpenStreetMap for the building sizes.
 
 > Show the old train station being taken down and today's station taking its place, in 10 seconds.
+
+> Turn this photo of my street into a colored paper scene.
 
 > Show how our school changed from the 1950s to the 1980s to today.
 
@@ -187,6 +197,7 @@ python scripts/shoot.py my_scene.js
 ### Examples
 
 - [hero_home.js](examples/hero_home.js): the snowy neighborhood where one hanok stays
+- [photo_street.js](examples/photo_street.js): a real street made from photos, with the names hidden
 - [cut_block.js](examples/cut_block.js): a street being built
 - [cut_change.js](examples/cut_change.js): an old building replaced by a new one
 - [t_cut_eras_tower.js](examples/tests/t_cut_eras_tower.js): several periods in one scene

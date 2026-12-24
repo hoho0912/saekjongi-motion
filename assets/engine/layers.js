@@ -242,7 +242,7 @@ export function makeLayers(S, opt = {}) {
   // q.back: 뒷면에 붙인다. q.ply: 2면 색종이 위에 한 장 더
   // q.metal: 금색, 은색처럼 빛을 반사하는 종이. 색 면의 재질만 금속으로 바꾸고 그 재질에만 반사할 둘레(envMap)를 붙인다. 기본은 꺼짐
   const stick = (base, nm, pts, color, q = {}) => {
-    const a = mkApp(base.name, nm, pts, color, !!q.back), up = ((q.ply || 1) - 1) * (o.TA + o.plyGap);
+    const a = mkApp(base.name, nm, pts, color, !!q.back, !!q.noCut), up = ((q.ply || 1) - 1) * (o.TA + o.plyGap);
     if (q.metal && !FLAGS.has('flat')) a.mesh.material[q.back ? 1 : 0] = metalMat(S, color, q.metal);
     const z = q.back ? -(o.GAP + o.TA) - up : base.t + o.GAP + up, old = base.set;
     base.set = (M) => { old(M); a.set(M.clone().multiply(T(0, 0, z))); return base; };
@@ -580,10 +580,19 @@ export function makeLayers(S, opt = {}) {
     else { const xg = A - Bh * kh, z1 = Bh * (1 - kh), m = 1.0, yb = h * kh + 0.8, ap = h - 0.9; if (ap - yb > 0.8) for (const sg of [1, -1]) tri(sg > 0 ? 'he' : 'hw', sg, xg - 0.6 + (Ev ? sg * sx : 0), yb, fit(yb, z1 - m), ap); }
     return { pieces, h, eave: e, type };
   };
+  // ---- 상자 위의 둥근 지붕(vault). 용마루가 앞뒤(z)로 놓이고, 앞에서 보면 반타원이다. 좁은 흰 종이 n장을 이어 둥글게 만들고 장마다 지붕 색 색종이를 붙인다. 앞뒤 끝은 반타원 종이에 유리 색을 붙이고 세로 틀을 얹는다
+  // q: h 지붕 높이, roof 지붕 색, wall 세로 틀의 색, glass 유리 색, n 장 수(기본 12). 윗면에 붙어 함께 움직인다
+  const fboxVault = (B, name, q = {}) => { const n = q.n ?? 12, a = B.w / 2, h = q.h, yE = new THREE.Vector3().setFromMatrixPosition(B.M0.top).y + o.TB + 0.9, pt = (i, da = 0) => { const t = Math.PI * i / n; return [(a - da) * Math.cos(t), (h - da) * Math.sin(t)]; }, pieces = [];
+    for (let i = 0; i < n; i++) { const [x0, y0] = pt(i), [x1, y1] = pt(i + 1), L = Math.hypot(x1 - x0, y1 - y0), P = white(`${name}_v${i}`, rect(B.depth, L - 0.06, 0, 0.03)); stick(P, 'bed', rect(B.depth - 0.8, Math.max(0.6, L - 0.5), 0.4, 0.25), q.roof); B.attach('top', P, frame(V(B.cx + x0, yE + y0, B.zF), V(0, 0, -1), V((x1 - x0) / L, (y1 - y0) / L, 0))); pieces.push(P); }
+    const half = (d) => Array.from({ length: 25 }, (_, i) => { const t = Math.PI * i / 24; return [(a - d) * Math.cos(t), Math.max(0, (h - d) * Math.sin(t))]; });
+    for (const [k, z, xd] of [['f', B.zF - o.TB - 0.05, V(1, 0, 0)], ['b', B.zF - B.depth + o.TB + 0.05, V(-1, 0, 0)]]) { const P = white(`${name}_${k}`, half(0.7)); stick(P, 'glass', half(1.2).map(([u, v]) => [u, v + 0.25]).filter(([u, v]) => v < h - 0.9), q.glass); const m = Math.max(3, Math.round(B.w / 7));
+      for (let i = 1; i < m; i++) { const u = -a + 2 * a * i / m, t = (h - 1.4) * Math.sqrt(Math.max(0, 1 - (u / (a - 1.4)) ** 2)); if (t > 2) stick(P, `fr${i}`, rect(0.6, t - 0.5, u - 0.3, 0.3), q.wall, { ply: 2 }); }
+      B.attach('top', P, frame(V(B.cx, yE, z), xd, Y)); pieces.push(P); }
+    return { pieces, h }; };
   // 카드에 붙인 다각형 색종이 1장(꺾은선 길의 띠). pts는 카드 좌표 [[x, z], …](mm). 네모가 아닌 모양을 바닥에 놓을 때 쓴다. q.y: 밑면 높이(기본 0.05)
   const groundPoly = (name, pts, color, q = {}) => { let P = pts.map(([x, z]) => [x, -z]); if (area2(P) < 0) P = P.slice().reverse();
     return S.piece({ name, pts: P, t: o.TA, color, back: o.white, side: dark(color), step: 1 }).set(flat(0, q.y ?? 0.05, 0)); };
-  return { o, back, front, building, tiledHall, white, stick, tab, rod, ground, groundPoly, ridgeRow, siteFlap, tiles, field, upright, foot, box, fbox, pbox, burn, fboxRoof, fboxRoof2 };
+  return { o, back, front, building, tiledHall, white, stick, tab, rod, ground, groundPoly, ridgeRow, siteFlap, tiles, field, upright, foot, box, fbox, pbox, burn, fboxRoof, fboxRoof2, fboxVault };
 }
 // 접은 상자(fbox)의 벽이 카드 밑으로 내려갈 칼집. 장면 파일의 stage에 paperStage({ W, D, ...boxSlots(cx, zF, w, depth) })로 준다(pm.js의 holes, isles).
 // 벽 4장의 둘레를 따라 카드를 폭 약 2.5mm로 뚫고, 그 안의 카드(상자의 터)는 따로 남긴다. 상자가 여럿이면 holes와 isles를 이어 붙여 준다

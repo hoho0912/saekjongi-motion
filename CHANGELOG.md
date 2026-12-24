@@ -1,5 +1,37 @@
 # Changelog / 바뀐 점
 
+## 0.23.0
+
+- Start from a street photo: `scripts/from_photo.py` reads the photo's location and direction, gets nearby building shapes, heights and roads from OpenStreetMap, and writes a draft scene. Only the coordinates are sent, never the photo.
+- Match the buildings in the photo: window styles (`front`: ribbon windows, vertical fins, glass walls, small windows), different colors by floor (`zones`), and signs with cut-paper letters or rooftop screens (`signs`).
+- Hide real names with `hideNames`: signs become plain rectangles of colored paper, and name tags are left out. Use `true` for the whole scene or a list of building ids. A single sign can be hidden with `hide: true`.
+- Match the street: lane lines and crosswalks (`mark`), buses, front views of cars, bare winter trees and road signs.
+- Keep the same view as the photo with `camera: { photo: { ... } }`, then pull back to the whole card with `to`.
+- Rounded roofs (`roof: 'vault'`), pine trees (`pine`), and `values: { pace }` to slow down how buildings appear.
+- Rendering is faster in scenes with many pieces.
+- Fixed: a tall building next to a lower one had a blank white wall. Colored paper now covers the part above the neighbor.
+- Fixed: on buildings drawn from map outlines (`plan`), colored paper came through the wall from inside. It now lands on the outside, tilted, and is pressed flat. The engine warns if this ever happens again.
+- Fixed: sign letters could be glued before the panel under them.
+- Fixed: roads next to buildings could disappear in scenes with several periods (`eras`).
+- Fixed: a wide road crossing a corner could stick out of the card.
+- Existing scene files work without changes.
+
+거리 사진 한 장으로 시작할 수 있습니다.
+
+- `scripts/from_photo.py`가 사진의 위치와 방향을 읽고, 둘레의 건물과 길을 오픈스트리트맵에서 받아 장면 초안을 만듭니다. 좌표만 보내고 사진은 보내지 않습니다.
+- 사진 속 건물에 맞춰 창의 모양(`front`: 가로 띠 창, 세로줄, 유리벽, 작은 창), 층마다 다른 색(`zones`), 색종이 글자 간판과 옥상 광고판(`signs`)을 넣을 수 있습니다.
+- `hideNames`로 실제 이름을 가릴 수 있습니다. 간판의 글자가 네모 색종이로 바뀌고 이름표는 붙지 않습니다. `true`면 화면 전체, 건물 `id`를 적으면 그 건물만 가립니다. 간판 1개만 가리려면 `hide: true`를 적습니다.
+- 차선과 횡단보도(`mark`), 버스, 차의 앞모습, 잎이 진 겨울나무, 도로 표지판을 더했습니다.
+- `camera: { photo: { ... } }`로 사진과 같은 화면을 유지하고, `to`를 적으면 마지막에 카드 전체로 물러납니다.
+- 둥근 지붕(`roof: 'vault'`)과 소나무(`pine`)를 더했고, `values: { pace }`로 건물이 나타나는 속도를 늦출 수 있습니다.
+- 종이 조각이 많은 장면의 렌더링이 빨라졌습니다.
+- 낮은 건물 옆에 있는 높은 건물의 벽이 하얗게 남던 것을 고쳤습니다.
+- 지도의 윤곽으로 만든 건물(`plan`)에서 색종이가 건물 안쪽에서 벽을 뚫고 나오던 것을 고쳤습니다. 이제 벽 바깥에 비스듬히 놓였다가 눌려 붙고, 다시 뚫고 나오면 경고합니다.
+- 간판 글자가 바탕보다 먼저 붙던 것을 고쳤습니다.
+- 여러 시기를 담은 장면(`eras`)에서 건물 옆의 길이 사라지던 것을 고쳤습니다.
+- 넓은 길이 카드 귀퉁이 밖으로 나가던 것을 고쳤습니다.
+- 전에 만든 장면 파일은 고치지 않아도 그대로 돌아갑니다.
+
 ## 0.22.0
 
 - Winter scenes: `snow: true` adds falling paper snow and covers roofs, trees and cars with snow.
