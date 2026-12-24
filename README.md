@@ -13,7 +13,27 @@ White paper buildings rise from a card, and colored paper is glued on piece by p
 - **No extra API key.** Every frame is drawn with three.js code, not an image or video model.
 - **Easy to change.** Edit the color or height of one building and render again.
 
-[Features](#features) · [Comparison](#how-it-compares-december-2026) · [Install](#install) · [Updating](#updating) · [Usage](#usage) · [Automatic checks](#automatic-checks) · [Limitations](#limitations)
+[What's new](#whats-new) · [Features](#features) · [Comparison](#how-it-compares-december-2026) · [Install](#install) · [Updating](#updating) · [Usage](#usage) · [Automatic checks](#automatic-checks) · [Limitations](#limitations)
+
+## What's new
+
+**[0.24.0](https://github.com/hoho0912/saekjongi-motion/releases/tag/v0.24.0) · Seasons, time of day and round buildings**
+
+- Scenes can follow today's season and time. You can also pick your own: spring blossoms, summer rain, autumn leaves or snow, from morning to night.
+- Scenes you already made can be rendered in another season or at another time without editing them.
+- Buildings can be round, with a flat, cone or dome roof.
+- New small paper pieces, including flowers, street lamps and statues.
+
+**[0.23.0](https://github.com/hoho0912/saekjongi-motion/releases/tag/v0.23.0) · Start from a street photo**
+
+- One street photo is enough to find the nearby buildings and roads and draft a scene.
+- Add signs and a different color for each floor, and hide real names if you need to.
+
+**[0.22.0](https://github.com/hoho0912/saekjongi-motion/releases/tag/v0.22.0) · Winter scenes**
+
+- Paper snow falls and settles on roofs and trees.
+
+See the [changelog](CHANGELOG.md) for every version, or [Updating](#updating) to get the latest one.
 
 ## What is saekjongi?
 
@@ -57,11 +77,19 @@ Split a scene into periods, and old buildings leave as new ones arrive. Roads, y
 
 Choose an exit that fits the story. A building lost to fire burns away. A demolition peels off its paper layer by layer. A sudden collapse scatters into pieces. When an era simply ends, the building sinks quietly into the card. If you don't choose, a suitable one is picked for you.
 
-### Snowy winter scenes
+### Scenes that match today's season and time
 
-![Snow falls on hanok roofs, fir trees and a snowman in front of a deep blue paper sky](docs/snow.jpg)
+<img src="docs/seasons.webp" width="100%" alt="The same village on a spring morning, a rainy summer day, an autumn evening and a snowy winter night">
 
-Add `snow: true` and small white paper flakes tumble down while snow covers the roofs, trees and cars. People put on hats and scarves. `sky` stands a sheet of colored paper behind the scene, with clouds on a clear day and snowflakes on a snowy one.
+<sub>Fictional village · spring morning, rainy summer day, autumn evening, snowy winter night · all rendered from one scene file</sub>
+
+Write `when: 'now'` and the season and sky follow the date and time on your computer. Render in April and cherry blossoms open. Render on a December night and snow falls past lit windows. To pick your own, just ask for something like "a rainy autumn evening".
+
+- **Season**: cherry blossoms and tulips open in spring and petals drift by. Summer has sunflowers, autumn has red leaves and cosmos, and winter has snow and camellias.
+- **Time of day**: morning, day, evening and night each have their own paper sky. Windows and street lamps light up in the evening and at night.
+- **Weather**: clear, cloudy, rain or snow. Rain leaves puddles, and people open umbrellas.
+
+Computers set to a Southern Hemisphere time zone get the opposite season. The skill does not look up the real weather. If you don't choose, winter is snowy and the other seasons are clear.
 
 ### Hanok and palaces
 
@@ -69,7 +97,7 @@ Add `snow: true` and small white paper flakes tumble down while snow covers the 
 
 <sub>Fictional palace · old building → removed → new gate</sub>
 
-Three traditional roof types (hipped, gabled, and hip-and-gable), two-tiered gates, palace corridors and walls are built in. Roof tiles are glued on row by row, and you can mix hanok with modern buildings in one scene.
+Three traditional roof types (hipped, gabled, and hip-and-gable), two-tiered gates, palace corridors and walls are built in. Roof tiles are glued on row by row, and you can mix hanok with modern buildings in one scene. Buildings can be round as well as rectangular, with a flat, cone or dome roof.
 
 ### True-to-scale streets
 
@@ -136,8 +164,6 @@ python scripts/update.py --to 0.23.0  # switch to a specific version
 
 You can also just ask Claude to update the skill. Scenes you made and rendered files are kept. If you have changed the skill's own files, the update stops and lists them instead of overwriting them.
 
-See the [changelog](CHANGELOG.md) for what changed in each version.
-
 ## Usage
 
 ### Ask Claude
@@ -197,6 +223,7 @@ python scripts/shoot.py my_scene.js
 ### Examples
 
 - [hero_home.js](examples/hero_home.js): the snowy neighborhood where one hanok stays
+- [seasons.js](examples/seasons.js): a village whose season and sky follow the date and time you render it
 - [photo_street.js](examples/photo_street.js): a real street made from photos, with the names hidden
 - [cut_block.js](examples/cut_block.js): a street being built
 - [cut_change.js](examples/cut_change.js): an old building replaced by a new one
@@ -219,7 +246,8 @@ If a value in your scene is wrong, rendering stops before it starts and tells yo
 ## Limitations
 
 - No sound or narration. Add them in a video editor.
-- Cylindrical buildings, and freestanding buildings with two-tiered roofs, are not supported yet.
+- Freestanding buildings with two-tiered roofs are not supported yet.
+- Day does not turn into night, and seasons do not change, within one video. Render each one and join them.
 - The ground is flat. Hills and slopes are not shown.
 - It does not make patterns you can print, cut and fold.
 - SKILL.md, the reference documents and error messages are in Korean. A few scene values are Korean words too, such as `'헐림'` (demolished) and `'불탐'` (burned).

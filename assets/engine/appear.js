@@ -4,6 +4,7 @@
 //   ② 앞모습 종이는 흰 종이로 누워 있다가 일어난다
 //   ③ 올라오거나 일어난 건물에는 색종이가 모두 붙어서 들어간다(색종이를 붙이는 효과가 이 스킬의 기본 특징이다 — SKILL.md 「엔진이 정하는 것」의 겉면 줄). 붙이는 법은 cut.js가 건물의 조건으로 정해 넘긴다:
 //      press 큰 조각부터 놓였다가 눌려 붙기 / windows 큰 조각을 붙인 뒤 작은 조각(창, 간판)을 흩어진 차례로 덧붙이기 / stack 아래 조각부터 위로 쌓아 붙이기 (어느 건물에 어느 것인지는 cut.js가 정한다)
+//      around 둥근 건물: 조각마다의 움직임은 놓였다가 눌려 붙기 그대로이고, 붙는 차례만 둘레를 따라 돈다. 마주 보는 두 곳에서 함께 시작해 반 바퀴씩 돌고, 벽 다음에 지붕이 같은 차례로 붙는다
 //      지붕의 바탕 색종이는 먼저 눌려 붙고, 기와 조각은 그 건물의 동작대로 붙는다(: press 비탈 1면씩 한꺼번에 / windows 흩어진 차례 / stack 처마부터 용마루 쪽으로)
 //   ④ 바닥 구역은 조각으로 채우기(참고 문서 「장치」의 「색종이를 붙이는 움직임」, 표본 p01_paste.js의 fills를 옮김): 구역의 색종이가 고르지 않은 차례와 간격으로 한 장씩 놓인다. A.fill(조각들, { at, span })
 // 쓰는 법:
@@ -16,7 +17,7 @@
 import { THREE, smooth, seg } from '/engine/pm.js';
 const Tm = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), Rr = (ax, deg) => new THREE.Matrix4()[`makeRotation${ax}`](deg * Math.PI / 180);
 const r4of = (p) => { const g = p.mesh.geometry; g.computeBoundingBox(); const b = g.boundingBox; return [b.min.x, b.min.y, b.max.x - b.min.x, b.max.y - b.min.y]; };
-const MOTIONS = ['press', 'windows', 'stack'];   // 붙이는 동작. 어느 건물에 어느 것을 쓸지는 cut.js가 건물의 조건으로 정해 넘긴다(이 파일이 차례로 돌려 정하지 않는다)
+const MOTIONS = ['press', 'windows', 'stack', 'around'];   // 붙이는 동작. 어느 건물에 어느 것을 쓸지는 cut.js가 건물의 조건으로 정해 넘긴다(이 파일이 차례로 돌려 정하지 않는다)
 const need = (m) => { if (!MOTIONS.includes(m)) throw new Error(`appear.js: motion은 ${MOTIONS.join(', ')} 가운데 하나를 cut.js가 넘깁니다(받은 값: ${m})`); return m; };
 // 시간 값을 cut.js도 쓴다(카메라가 머무는 시간, 컷 길이 계산).
 export const DUR = { rise: 0.9, stand: 1.0, color: 2.2, gap: 0.15 };
@@ -36,14 +37,17 @@ export function makeAppear(S, q = {}) {
     return S.pieces.filter((p) => !whites.includes(p) && !/_bend\d*$|_tab$|_tab_/.test(p.name) && names.some((n) => p.name.startsWith(n)))
       .map((p) => ({ p, parent: whites.filter((w) => p.name.startsWith(w.name + '_')).sort((a, b) => b.name.length - a.name.length)[0] })); };
   // 색종이 조각들에 붙는 시각을 정한다
-  const plan = (kids, t0, motion) => { if (!kids.length) return t0; colored++;
+  const plan = (kids, t0, motion, center) => { if (!kids.length) return t0; colored++;
     const area = (k) => { const r = r4of(k.p); return r[2] * r[3]; }, big = Math.max(...kids.map(area));
     const isRoof = (k) => /_roof_|_rf$|_rf_/.test(k.p.name), isBed = (k) => /_bed$/.test(k.p.name);
     const walls = kids.filter((k) => !isRoof(k)), roofBed = kids.filter((k) => isRoof(k) && isBed(k)), roofTiles = kids.filter((k) => isRoof(k) && !isBed(k));
     const T = (a, b) => a + (b - a) * rr();
     const W0 = t0, W1 = t0 + COLOR * (roofTiles.length ? 0.55 : 1.0);
     let order;
-    if (motion === 'press') { order = walls.slice().sort((a, b) => area(b) - area(a)); order.forEach((k, i) => (k.t = W0 + (W1 - W0 - 0.45) * i / Math.max(1, order.length - 1))); }
+    // 둘레를 따라: 조각의 가운데가 건물 가운데에서 어느 쪽에 있는지(남쪽 0도, 동쪽 90도)로 차례를 정한다. 서쪽(-100도)과 그 맞은편에서 시작해 남쪽 벽이 왼쪽부터 오른쪽으로 붙는다
+    const turnOf = (k) => { const r = r4of(k.p), v = new THREE.Vector3(r[0] + r[2] / 2, r[1] + r[3] / 2, 0).applyMatrix4(k.p.mesh.matrix), d = Math.atan2(v.x - center[0], v.z - center[1]) * 180 / Math.PI; return (((d + 100) % 180) + 180) % 180 / 180; };
+    if (motion === 'around') walls.forEach((k) => (k.t = W0 + (W1 - W0 - 0.45 * PACE) * (0.94 * turnOf(k) + 0.06 * rr())));
+    else if (motion === 'press') { order = walls.slice().sort((a, b) => area(b) - area(a)); order.forEach((k, i) => (k.t = W0 + (W1 - W0 - 0.45) * i / Math.max(1, order.length - 1))); }
     else if (motion === 'windows') { const L = walls.filter((k) => area(k) >= big * 0.25), Sm = walls.filter((k) => area(k) < big * 0.25);
       L.sort((a, b) => area(b) - area(a)).forEach((k, i) => (k.t = W0 + 0.18 * i)); const s0 = W0 + 0.18 * L.length + 0.2; Sm.forEach((k) => (k.t = T(s0, Math.max(s0 + 0.1, W1 - 0.3)))); }
     else { const ys = walls.map((k) => r4of(k.p)[1]), lo = Math.min(...ys), hi = Math.max(...ys) || 1;
@@ -54,7 +58,8 @@ export function makeAppear(S, q = {}) {
     //   다 붙게 간격을 0.3초 ÷ (장수 − 1)까지 줄인다(줄이지 않으면 바탕이 5장을 넘는 건물에서 바탕이 기와보다 늦게 붙고 색이 다 붙는 때가 늦어진다)
     if (roofTiles.length || roofBed.length) { const R0 = W1 - 0.2, R1 = t0 + COLOR; roofBed.forEach((k, i) => (k.t = motion === 'press' ? R0 : motion === 'windows' ? R0 + 0.3 * rr() : R0 + Math.min(0.08, 0.3 / Math.max(1, roofBed.length - 1)) * i));
       const ys = roofTiles.map((k) => r4of(k.p)[1]), lo = Math.min(...ys), hi = Math.max(...ys) || 1, Ra = R0 + 0.35, span = R1 - R0 - 0.7;
-      if (motion === 'press') { const keys = shuffle([...new Set(roofTiles.map((k) => k.p.name.split('_t_')[0]))]);
+      if (motion === 'around') roofTiles.forEach((k) => (k.t = R0 + (R1 - R0 - 0.45 * PACE) * (0.94 * turnOf(k) + 0.06 * rr())));
+      else if (motion === 'press') { const keys = shuffle([...new Set(roofTiles.map((k) => k.p.name.split('_t_')[0]))]);
         roofTiles.forEach((k) => (k.t = Ra + span * keys.indexOf(k.p.name.split('_t_')[0]) / Math.max(1, keys.length) + 0.03 * rr())); }
       else if (motion === 'windows') roofTiles.forEach((k) => (k.t = Ra + span * rr()));
       else roofTiles.forEach((k) => (k.t = Ra + span * (0.8 * (r4of(k.p)[1] - lo) / Math.max(1e-6, hi - lo) + 0.2 * rr()))); }
@@ -79,7 +84,7 @@ export function makeAppear(S, q = {}) {
     capture() {
       for (const b of boxes) b.B.pose({ sink: 0, t: 0 });
       for (const p of papers) p.L.set(90);
-      for (const b of boxes) b.end = plan(kidsOf(b.whites), b.at + RISE + GAP, b.motion);
+      for (const b of boxes) b.end = plan(kidsOf(b.whites), b.at + RISE + GAP, b.motion, b.B.center);
       for (const p of papers) p.end = plan(kidsOf([p.card]), p.at + STAND + GAP, p.motion);
       for (const a of acts) { const F = a.k.parent.mesh.matrix.clone(), r = r4of(a.k.p), side = rr() < 0.5 ? 1 : -1, big = Math.max(r[2], r[3]), lim = big > 60 || /_(bd|fn|wl|p)\d+$|_cap$|_v\d+_bed$/.test(a.k.p.name) ? Math.asin(Math.min(1, 2 * (a.skew < 0.2 ? 0.06 : 0.2) / big)) * 180 / Math.PI : 90,
         // 긴 조각은 조금만 돌아가도 끝이 크게 옮겨져 이웃 조각과 겹친다. 60mm가 넘는 조각과 가는 띠는 끝이 옮겨지는 거리(0.2mm, 아래부터 쌓는 조각은 0.06mm)로 각도를 줄인다

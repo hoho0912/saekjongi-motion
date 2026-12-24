@@ -92,6 +92,9 @@ def cut_gate(cut_path, info, out, tag):
         print(f"  벽 {pl.get('벽')}장 가운데 색종이를 붙이지 않은 벽(이웃이 1.4mm 안) {pl.get('색종이를_붙이지_않은_벽')}장, 지붕을 얹는 건물 {pl.get('지붕을_얹는_건물')}채 가운데 비탈이 하나도 없는 건물 {pl.get('비탈이_하나도_없는_지붕_건물')}채, 비탈 대신 평평한 색종이로 덮은 지붕 부분 {pl.get('비탈_대신_평평한_색종이로_덮은_지붕_부분')}개")
         print(f"  자료 area의 85%보다 작은 평면 건물 {pl.get('자료_area의_85퍼센트보다_작은_건물')}")
     rd = notes.get("길") or {}
+    w = notes.get("때")
+    if w:
+        print(f"  때: {w['정한_것']}" + (f" (시계 {w['시계']}에서 정함)" if w.get("시계") else "") + f". 떨어지는 종이 {w['떨어지는_종이']}장, 바닥에 흩은 종이 {w['바닥에_흩은_종이']}, 피는 꽃 {w['피는_꽃']}개(다 피는 때 {w['꽃이_다_피는_초']}초), 창에 불이 켜진 건물 {w['불이_켜진_건물']}채")
     if rd.get("그린_길") or rd.get("폭이_좁아_거른_길"):  # 꺾은선 길(line)
         each = rd.get("길마다") or []
         print(f"  꺾은선 길: 띠가 놓인 길 {sum(1 for e in each if e.get('띠'))}개(띠 0장 {sum(1 for e in each if not e.get('띠'))}개), 길마다 카드 안 길이 가운데 놓인 비율 {[e.get('카드_안_길이_가운데_놓인_비율') for e in each]}")
@@ -136,6 +139,29 @@ def launch(pw):
         return pw.chromium.launch(headless=True, args=args)
     except Exception:
         return pw.chromium.launch(channel="chrome", headless=True, args=args)
+
+
+def shut(*things, wait=20):
+    """페이지와 브라우저를 닫는다. 여러 편을 함께 찍을 때 다 찍은 뒤 닫기가 끝나지 않아 영상이 만들어지지 않는 일이 있었다.
+    wait초 안에 닫히지 않으면 이 스크립트가 띄운 프로그램을 끄고 다음 일(영상 만들기)로 넘어간다."""
+    import os
+    import threading
+
+    def kill():
+        subprocess.run(["pkill", "-9", "-P", str(os.getpid())], capture_output=True)
+    if os.name == "nt":  # 윈도우에는 pkill이 없어 기다리는 시간의 한도 없이 닫는다
+        for x in things:
+            x.close()
+        return
+    timer = threading.Timer(wait, kill)
+    timer.daemon = True
+    timer.start()
+    try:
+        for x in things:
+            x.close()
+    except Exception:
+        print("브라우저가 닫히지 않아 끄고 이어 갑니다")
+    timer.cancel()
 
 
 def open_page(browser, url, size):
@@ -194,7 +220,7 @@ def encode(frames_dir: Path, fps: float, mp4: Path):
            "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv",
            "-movflags", "+faststart", str(mp4)]
-    subprocess.run(cmd, check=True)
+    subprocess.run(cmd, check=True, stdin=subprocess.DEVNULL)
     pr = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries",
                          "stream=width,height,r_frame_rate,nb_read_frames,duration", "-of", "json", str(mp4)],
                         capture_output=True, text=True)
@@ -215,6 +241,30 @@ def sheet(pngs, fps: float, out: Path, cols=4, cell=(960, 540)):
     im.save(out, quality=90)
 
 
+# 남반구에 있는 시간대의 이름(앞부분). 남반구는 계절이 반대다. 맥과 리눅스의 이름과 윈도우의 이름을 함께 둔다
+SOUTH = ("Australia/", "Antarctica/", "Pacific/Auckland", "Pacific/Chatham", "Pacific/Fiji", "Pacific/Noumea", "Pacific/Tongatapu", "America/Sao_Paulo", "America/Bahia", "America/Campo_Grande", "America/Cuiaba",
+         "America/Argentina", "America/Buenos_Aires", "America/Cordoba", "America/Santiago", "America/Montevideo", "America/Asuncion", "America/La_Paz", "America/Lima", "Africa/Johannesburg", "Africa/Harare", "Africa/Maputo",
+         "Africa/Windhoek", "Africa/Gaborone", "Africa/Lusaka", "Africa/Maseru", "Africa/Mbabane", "Indian/Antananarivo", "Indian/Mauritius", "Indian/Reunion",
+         "AUS ", "E. Australia", "W. Australia", "Cen. Australia", "Tasmania", "New Zealand", "Fiji", "E. South America", "Argentina", "Pacific SA", "Montevideo", "Paraguay", "South Africa", "Namibia", "Mauritius")
+
+
+def clock(date=""):
+    """(날짜와 시각 글, 남반구인가). 이 컴퓨터의 시계와 시간대에서 읽는다. date를 주면 그 날짜와 시각을 쓴다. 인터넷에 묻지 않는다."""
+    import os
+    from datetime import datetime
+    try:
+        now = datetime.now()
+        if date:  # 연도를 빼고 04-05T20:30처럼 적으면 올해로 본다
+            now = datetime.fromisoformat(date if date.count("-") > 1 else f"{now.year}-{date}")
+    except ValueError:
+        sys.exit(f"--date {date}: 04-05T20:30처럼 적습니다")
+    zone = os.environ.get("TZ", "").lstrip(":")
+    if not zone:
+        link = os.path.realpath("/etc/localtime")
+        zone = link.split("zoneinfo/", 1)[1] if "zoneinfo/" in link else time.tzname[0]
+    return now.strftime("%Y-%m-%dT%H:%M"), zone.startswith(SOUTH)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("scene")
@@ -225,6 +275,8 @@ def main():
     ap.add_argument("--twice", type=int, default=0, help="새 페이지에서 고르게 고른 K장을 거꾸로 다시 찍어 화소를 대조한다")
     ap.add_argument("--sheet", type=int, default=8)
     ap.add_argument("--keep", action="store_true", help="프레임 PNG를 지우지 않는다")
+    ap.add_argument("--when", default="", help="계절, 때, 날씨를 장면 파일보다 먼저 정한다. now(이 컴퓨터의 날짜와 시각) 또는 'spring night rain'처럼 적는다. 결과 파일 이름 뒤에 정한 것이 붙는다")
+    ap.add_argument("--date", default="", help="now를 정할 때 이 컴퓨터의 시계 대신 쓰는 날짜와 시각(예: 04-05T20:30)")
     ap.add_argument("--px", default="", help="js 식: 정지 화면에서 확인할 값 (예: __pm.px([0,0,0],[1,0,0],10))")
     a = ap.parse_args()
     if a.still is not None and not a.still:  # --still 뒤에 번호가 없으면 아무것도 찍지 않고 끝나던 것을 알린다
@@ -244,8 +296,13 @@ def main():
     q = {"scene": f"/cut/{cut.name}", "size": a.size, "fps": f"{a.fps:g}"}
     if a.flags:
         q["flags"] = a.flags
+    q["now"], south = clock(a.date)  # 시계는 여기서 1번만 읽는다. 찍는 동안 시각이 넘어가도 그림이 바뀌지 않는다
+    if south:
+        q["south"] = "1"
+    if a.when:
+        q["when"] = a.when
     url = f"{ORIGIN}/engine/stage.html?{urllib.parse.urlencode(q)}"
-    tag = name + ("_" + a.flags.replace(",", "_") if a.flags else "")
+    tag = name + ("_" + a.flags.replace(",", "_") if a.flags else "") + ("_" + "_".join(a.when.replace(",", " ").split()) if a.when else "")
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
@@ -257,13 +314,13 @@ def main():
             print("알린 문제:", inner, errs)
         frames = info["frames"]
         if not cut_gate(cut, info, out, tag):
-            ctx.close(); browser.close()
+            shut(ctx, browser)
             sys.exit(3)
 
         if a.still is not None:
             bad = [n for n in a.still if not 0 <= n < info["frames"]]
             if bad:  # 없는 프레임 번호는 찍지 않는다
-                ctx.close(); browser.close()
+                shut(ctx, browser)
                 sys.exit(f"--still {bad}: 이 장면의 프레임은 0～{info['frames'] - 1}입니다")
             for n in a.still:
                 png = grab(page, n)
@@ -277,7 +334,7 @@ def main():
             warns = all_warns(page.evaluate("() => window.__pm.warnings || []"), errs)  # 엔진 경고와 페이지 오류 알림
             for w in warns:
                 print("경고:", w)
-            ctx.close(); browser.close()
+            shut(ctx, browser)
             print(f"경고 {len(warns)}개")
             return
 
@@ -299,7 +356,7 @@ def main():
                 kept.append((n, png))
         shoot_s = round(time.time() - t0, 1)
         warns = all_warns(page.evaluate("() => window.__pm.warnings || []"), errs)  # 모든 프레임을 찍은 뒤의 엔진 경고(__pm.warnings)와 페이지 오류 알림
-        ctx.close()
+        shut(ctx)
 
         twice = None
         if a.twice:
@@ -308,8 +365,8 @@ def main():
             diff = [n for n in idx if pix_hash(grab(page2, n)) != hashes[n]]
             twice = {"다시 찍은 프레임": idx, "화소가 다른 프레임": diff}
             print(f"다시 찍기: {len(idx)}장 가운데 화소가 다른 프레임 {len(diff)}장 {diff}")
-            ctx2.close()
-        browser.close()
+            shut(ctx2)
+        shut(browser)
 
     mp4 = out / f"{tag}.mp4"
     probe = encode(fdir, a.fps, mp4)

@@ -29,8 +29,10 @@ import { makeLayers, paperStage, saek, nearSaek, saekDiff, SAEK, GALLAE, boxSlot
 import { makeAppear, DUR as DUR0 } from '/engine/appear.js';
 import { area2 as pArea, bboxOf, rotPt, planAngle, decompose, unionRects, offsetLoops, ringsDist, segDist, outward, cleanLoops } from '/engine/plan.js';
 import { addSky, makeSnowfall, snowTile, snowPatch } from '/engine/winter.js';
+import { drumBox, drumApron, rectMinusDisc, ringCurve } from '/engine/drum.js';
+import { SEASON, TIME, WEATHER, readWhen, resolveWhen, whenText, grassColor, litColor, hash01, seasonSky, seasonTree, flowerProp, lampProp, umbrella, makeBlooms, makeDrift, makeRain, scatter } from '/engine/season.js';
 
-export const CUT_VERSION = '0.23.0';
+export const CUT_VERSION = '0.24.0';
 const PSTEPMIN = 0.1;   // 앞모습 종이가 일어나는 간격을 줄일 수 있는 아래 끝(초)
 // 앞모습 종이의 카드에 붙인 부분: 바로 앞 종이의 접힌 선이 TABGAP(mm)보다 가까우면 줄이고, TABMIN(mm)보다 짧아지면 멈춘다
 const TABGAP = 8.6, TABMIN = 3;
@@ -49,15 +51,17 @@ export const DEF = { touch: 0.5,          // 이웃 건물과 맞닿았다고 �
   // 벽 색을 자료(사진)에서 받지 못한 건물은 하양(19번) 색종이를 붙인다.
   plain: ['#ffffff'], glass: '#33393c', walk: '#d9d5cc', snowFlakes: 1 / 260,
   // pace: 건물이 올라오고 색종이가 붙는 시간의 배수. 클수록 천천히 나타난다. 사진과 같은 화면은 카메라가 길 위에 있어 건물이 화면을 크게 지나가므로 기본값을 늦춘다(photoPace)
-  pace: 1, photoPace: 1.7, photoHold: 1.5 };   // snowFlakes: 카드 1mm²마다 내리는 눈의 장 수
+  pace: 1, photoPace: 1.7, photoHold: 1.5,
+  rainDrops: 1 / 110, driftLeaves: 1 / 480 };   // rainDrops, driftLeaves: 카드 1mm²마다 떨어지는 빗방울과 꽃잎·잎의 장 수   // snowFlakes: 카드 1mm²마다 내리는 눈의 장 수
 
-const KEYS = { top: ['title', 'seconds', 'scale', 'source', 'eras', 'buildings', 'rows', 'ground', 'props', 'camera', 'values', 'left_out', 'sky', 'snow', 'hideNames'], sky: ['color', 'h'], camera: ['from', 'mid', 'to'], photo: ['x', 'z', 'y', 'look', 'tilt', 'rise', 'fov', 'hold'], cam: ['fov', 'az', 'el', 'dist', 'target'],
+const KEYS = { top: ['title', 'seconds', 'scale', 'source', 'eras', 'buildings', 'rows', 'ground', 'props', 'camera', 'values', 'left_out', 'sky', 'snow', 'when', 'hideNames'], when: ['season', 'time', 'weather'], sky: ['color', 'h'], camera: ['from', 'mid', 'to'], photo: ['x', 'z', 'y', 'look', 'tilt', 'rise', 'fov', 'hold'], cam: ['fov', 'az', 'el', 'dist', 'target'],
   row: ['id', 'kind', 'x0', 'x1', 'zN', 'zS', 'h', 'wall', 'wallName', 'roof', 'name', 'era', 'until', 'untilHow'],
-  building: ['id', 'x0', 'x1', 'zN', 'zS', 'plan', 'h', 'roof', 'roofColor', 'tower', 'wall', 'wallName', 'glass', 'shop', 'name', 'label', 'west', 'east', 'passage', 'replaced', 'gone', 'after', 'era', 'until', 'untilWhy', 'untilHow', 'bays', 'note', 'area', 'flat', 'front', 'zones', 'signs'],
+  building: ['id', 'x0', 'x1', 'zN', 'zS', 'plan', 'h', 'roof', 'roofColor', 'tower', 'wall', 'wallName', 'glass', 'shop', 'name', 'label', 'west', 'east', 'passage', 'replaced', 'gone', 'after', 'era', 'until', 'untilWhy', 'untilHow', 'bays', 'note', 'area', 'flat', 'front', 'zones', 'signs', 'drum'],
+  drum: ['rim', 'cap', 'base', 'fins', 'lean', 'cover', 'band', 'bandW', 'plinth', 'stones', 'doors', 'low', 'lowGlass', 'terrace', 'terraceColor', 'core', 'apron'], door: ['at', 'w', 'h'], cap: ['kind', 'h'], core: ['r', 'color', 'roof'],
   zone: ['h', 'wall', 'glass', 'front'], sign: ['side', 'at', 'y', 'h', 'w', 'text', 'color', 'colors', 'ink', 'vertical', 'back', 'hide'],
   tower: ['w', 'd', 'h', 'dome', 'clock', 'roofColor'],
-  ground: ['kind', 'x0', 'x1', 'zN', 'zS', 'line', 'width', 'dash', 'color', 'colorName', 'label', 'era', 'until'], prop: ['kind', 'x', 'z', 'color', 'size', 'view', 'text', 'era', 'until'] };
-const ROOFS = ['flat', 'hip', 'gable', 'hipgable', 'hall2', 'vault'], SIDES = ['building', 'row', 'road', 'yard', 'water'], GKIND = ['road', 'walk', 'yard', 'grass', 'water', 'mark'], PKIND = ['tree', 'fir', 'pine', 'baretree', 'car', 'bus', 'person', 'snowman', 'board'], FRONTS = ['grid', 'bands', 'fins', 'curtain', 'small', 'plain'], SSIDE = ['south', 'west', 'east', 'roof'];
+  ground: ['kind', 'x0', 'x1', 'zN', 'zS', 'line', 'width', 'dash', 'color', 'colorName', 'label', 'era', 'until'], prop: ['kind', 'x', 'z', 'color', 'size', 'view', 'turn', 'text', 'era', 'until'] };
+const ROOFS = ['flat', 'hip', 'gable', 'hipgable', 'hall2', 'vault'], SIDES = ['building', 'row', 'road', 'yard', 'water'], GKIND = ['road', 'walk', 'yard', 'grass', 'water', 'mark'], PKIND = ['tree', 'fir', 'pine', 'baretree', 'car', 'bus', 'person', 'snowman', 'board', 'plane', 'windsock', 'statue', 'flower', 'lamp'], FRONTS = ['grid', 'bands', 'fins', 'curtain', 'small', 'plain'], SSIDE = ['south', 'west', 'east', 'roof'];
 // 건물이 없어지는 방식. 장면 파일이 고르면(gone.how, untilHow) 그것, 고르지 않으면 까닭으로 정한다: 불탄 건물은 타기, 그 터에 다음 건물이 서면 내려가기, 그 밖은 떼기
 //   타기 탄 구멍이 번져 없어진다 / 떼기 붙인 색종이를 뗀 뒤 흰 상자가 카드의 칼집으로 내려간다 / 흩어지기 조각이 사방으로 날아간다 / 내려가기 모양과 색 그대로 카드 속으로 내려간다
 //   흩어지기는 여러 채에 한꺼번에 쓰면 건물이 폭파되는 것으로 보이므로 장면 파일이 골랐을 때만 쓴다
@@ -100,6 +104,22 @@ function validate(d) {
       if (!b.flat && (!num(b.h) || !(b.h > 0))) fail(`건물 ${b.id}: h(m)가 없습니다`); if (Math.abs(pArea(b.plan)) < 1) fail(`건물 ${b.id}: plan의 넓이가 1㎡보다 작습니다`); }
     else { for (const k of ['x0', 'x1', 'zN', 'zS', ...(b.flat ? [] : ['h'])]) if (!num(b[k])) fail(`건물 ${b.id}: ${k}(m)가 없습니다`);
       if (!(b.x1 > b.x0 && b.zS > b.zN && (b.flat || b.h > 0))) fail(`건물 ${b.id}: x0 < x1, zN < zS, h > 0이어야 합니다`); }
+    // drum: 위로 벌어지는(또는 곧은) 둥근 건물. 윤곽은 plan(둥근 평면의 점)으로, 벽의 모양은 drum으로 적는다
+    if (b.drum !== undefined) { const q = b.drum, pr = (P) => Array.isArray(P) && P.length && P.every((v) => Array.isArray(v) && v.length === 2 && v.every(num) && v[1] >= 0);
+      if (!q || typeof q !== 'object' || Array.isArray(q)) fail(`건물 ${b.id}: drum은 {}(창이 있는 곧은 원통)이나 { cap, base, fins, … }입니다`); only(q, KEYS.drum, `건물 ${b.id}의 drum`);
+      if (!b.plan) fail(`건물 ${b.id}: 둥근 건물(drum)의 윤곽은 plan(평면의 점)으로 적습니다`);
+      if (q.fins === undefined) for (const k of ['lean', 'cover', 'band', 'bandW', 'plinth', 'stones', 'doors', 'low', 'lowGlass']) if (q[k] !== undefined) fail(`건물 ${b.id}: drum.${k}는 기운 판이 도는 벽에만 씁니다. fins(판의 수)와 함께 적습니다`); if (q.fins !== undefined && b.front !== undefined) fail(`건물 ${b.id}: 기운 판이 도는 벽(drum.fins)에는 front를 적지 않습니다`);
+      if (q.cap !== undefined) { only(q.cap, KEYS.cap, `건물 ${b.id}의 drum.cap`); if (!['cone', 'dome'].includes(q.cap.kind) || !(num(q.cap.h) && q.cap.h > 0 && q.cap.h < b.h)) fail(`건물 ${b.id}: drum.cap은 { kind: 'cone' 또는 'dome', h: 지붕의 높이 m }입니다(h는 건물 높이보다 작게)`); if (q.core || q.terrace || q.rim !== undefined) fail(`건물 ${b.id}: 지붕(drum.cap)을 얹으면 rim, terrace, core를 적지 않습니다. 벽 높이는 h에서 지붕의 높이를 뺀 값입니다`); }
+      for (const k of ['flat', 'tower', 'zones', 'signs', 'passage', 'bays']) if (b[k] !== undefined) fail(`건물 ${b.id}: 둥근 건물(drum)에는 ${k}를 적지 않습니다(엔진에 아직 없습니다)`);
+      if (b.roof !== undefined && b.roof !== 'flat') fail(`건물 ${b.id}: 둥근 건물(drum)의 지붕은 평지붕입니다`);
+      if (q.rim !== undefined && !(num(q.rim) && q.rim > 0 && q.rim <= b.h)) fail(`건물 ${b.id}: drum.rim은 벽 윗선의 높이(m)이고 h(꼭대기의 높이) 이하입니다`); if (q.base !== undefined && !(num(q.base) && q.base >= 0.6 && q.base <= 1.05)) fail(`건물 ${b.id}: drum.base는 땅에서의 반지름이 위 반지름의 몇 배인가입니다(0.6～1.05)`);
+      if (q.fins !== undefined && !(Number.isInteger(q.fins) && q.fins >= 12 && q.fins <= 160)) fail(`건물 ${b.id}: drum.fins는 둘레를 도는 판의 수(12～160)입니다`); if (q.lean !== undefined && !(num(q.lean) && Math.abs(q.lean) <= 40)) fail(`건물 ${b.id}: drum.lean은 판의 위 끝이 아래 끝보다 둘레를 따라 돌아간 각도(도, -40～40)입니다`);
+      if (q.cover !== undefined && !(Array.isArray(q.cover) && q.cover.length === 2 && q.cover.every((v) => num(v) && v >= 0.1 && v <= 0.9))) fail(`건물 ${b.id}: drum.cover는 판이 모듈에서 차지하는 폭의 비 [땅, 벽 윗선]입니다(0.1～0.9)`);
+      for (const k of ['band', 'plinth']) if (q[k] !== undefined && !pr(q[k])) fail(`건물 ${b.id}: drum.${k}는 [[각도, 높이 m], …]입니다(각도는 남쪽 0, 동쪽 90, 서쪽 -90)`); if (q.plinth && !q.band) fail(`건물 ${b.id}: drum.plinth(아랫벽)는 band(띠)와 함께 적습니다`);
+      for (const k of ['low', 'lowGlass', 'terraceColor', 'apron']) if (q[k] !== undefined && !isHex(q[k])) fail(`건물 ${b.id}: drum.${k}는 #rrggbb입니다`); if (q.stones !== undefined && !(Array.isArray(q.stones) && q.stones.length && q.stones.every(isHex))) fail(`건물 ${b.id}: drum.stones는 아랫벽의 색(#rrggbb) 목록입니다`);
+      for (const e of q.doors || []) { only(e, KEYS.door, `건물 ${b.id}의 drum.doors`); for (const k of KEYS.door) if (!num(e[k])) fail(`건물 ${b.id}: drum.doors에는 at(각도), w(폭, 도), h(높이 m)를 적습니다`); }
+      if (q.core !== undefined) { only(q.core, KEYS.core, `건물 ${b.id}의 drum.core`); if (!(num(q.core.r) && q.core.r > 0)) fail(`건물 ${b.id}: drum.core.r은 옥상 가운데 원통의 반지름(m)입니다`); for (const k of ['color', 'roof']) if (q.core[k] !== undefined && !isHex(q.core[k])) fail(`건물 ${b.id}: drum.core.${k}는 #rrggbb입니다`); }
+      for (const k of ['bandW', 'terrace']) if (q[k] !== undefined && !(num(q[k]) && q[k] > 0)) fail(`건물 ${b.id}: drum.${k}(m)는 0보다 큰 수입니다`); }
     if (b.roof !== undefined && !ROOFS.includes(b.roof)) fail(`건물 ${b.id}: roof는 ${ROOFS.join(', ')} 가운데 하나입니다. 다른 지붕은 엔진에 더한 뒤에 씁니다`);
     for (const k of ['wall', 'glass', 'shop', 'roofColor']) if (b[k] !== undefined && !isHex(b[k])) fail(`건물 ${b.id}: ${k}는 사진에서 정한 색 '#rrggbb'로 적습니다(번호는 엔진이 정합니다)`);
     if (b.tower !== undefined) {
@@ -158,10 +178,13 @@ function validate(d) {
     if (g.color !== undefined && !isHex(g.color)) fail('바닥 구역의 color는 #rrggbb입니다'); if (g.colorName !== undefined && !GALLAE[g.colorName]) fail(`바닥 구역의 colorName은 ${Object.keys(GALLAE).join(', ')} 가운데 하나입니다`);
     if (g.label !== undefined && typeof g.label !== 'string') fail('바닥 구역의 label은 글자로 적습니다'); checkEra(g, '바닥 구역'); }
   for (const p of d.props || []) { only(p, KEYS.prop, '작은 종이'); if (!PKIND.includes(p.kind) || !num(p.x) || !num(p.z)) fail(`작은 종이는 kind(${PKIND.join(', ')}), x, z(m)를 적습니다`);
-    if (p.color !== undefined && !isHex(p.color)) fail('작은 종이의 color는 #rrggbb입니다'); if (p.size !== undefined && !(num(p.size) && p.size > 0)) fail('작은 종이의 size는 0보다 큰 수입니다'); if (p.view !== undefined && !['side', 'front'].includes(p.view)) fail('작은 종이의 view는 side(옆모습), front(앞모습)입니다(차와 버스)'); if (p.text !== undefined && (p.kind !== 'board' || typeof p.text !== 'string')) fail('text는 표지판(board)에만 적는 글자입니다'); checkEra(p, '작은 종이'); }
+    if (p.color !== undefined && !isHex(p.color)) fail('작은 종이의 color는 #rrggbb입니다'); if (p.size !== undefined && !(num(p.size) && p.size > 0)) fail('작은 종이의 size는 0보다 큰 수입니다'); if (p.view !== undefined && !['side', 'front'].includes(p.view)) fail('작은 종이의 view는 side(옆모습), front(앞모습)입니다(차와 버스)'); if (p.turn !== undefined && !num(p.turn)) fail('작은 종이의 turn은 돌려 세운 각도(도)입니다'); if (p.text !== undefined && (p.kind !== 'board' || typeof p.text !== 'string')) fail('text는 표지판(board)에만 적는 글자입니다'); checkEra(p, '작은 종이'); }
   // hideNames: 이름을 가린다. true면 화면의 글자를 모두, 목록이면 적은 건물의 간판과 이름표만('board'는 길가의 표지판)
   if (d.hideNames !== undefined) { const H = d.hideNames; if (!(typeof H === 'boolean' || (Array.isArray(H) && H.length && H.every((v) => typeof v === 'string' || num(v))))) fail("hideNames는 true(모든 이름)나 건물 id의 목록입니다. 길가의 표지판은 'board'로 적습니다");
     if (Array.isArray(H)) for (const v of H) if (v !== 'board' && !d.buildings.some((b) => String(b.id) === String(v))) fail(`hideNames에 적은 ${v}가 buildings에 없습니다`); }
+  // when: 계절, 때, 날씨. 'now'면 찍는 컴퓨터의 날짜와 시각에서 정한다
+  if (d.when !== undefined && d.when !== 'now') { const w = d.when; if (!w || typeof w !== 'object' || Array.isArray(w) || !Object.keys(w).length) fail("when은 'now' 또는 { season, time, weather }입니다"); only(w, KEYS.when, 'when');
+    for (const [k, L] of [['season', [...SEASON, 'now']], ['time', [...TIME, 'now']], ['weather', WEATHER]]) if (w[k] !== undefined && !L.includes(w[k])) fail(`when의 ${k}는 ${L.join(', ')} 가운데 하나입니다`); }
   if (d.snow !== undefined && typeof d.snow !== 'boolean') fail('snow는 true 또는 false입니다(눈이 내리고 쌓인 겨울 장면)');
   if (d.sky !== undefined) { if (!d.sky || typeof d.sky !== 'object' || Array.isArray(d.sky)) fail('sky는 { color, h }입니다(하늘 종이의 색 #rrggbb와 높이 m)'); only(d.sky, KEYS.sky, 'sky');
     if (d.sky.color !== undefined && !isHex(d.sky.color)) fail('sky의 color는 #rrggbb입니다'); if (d.sky.h !== undefined && !(num(d.sky.h) && d.sky.h > 0)) fail('sky의 h(m)는 0보다 큰 수입니다'); }
@@ -194,7 +217,7 @@ function face(add, kind, x0, W, H, rows, cols, C, front = 'grid', base = Math.mi
     if (C.shop && sh > 1.4) add('shop', [rect(W - 1.2, sh - 0.9, x0 + 0.6, 0.6), ...wins(x0 + 1.4, 1.1, W - 2.8, sh - 1.9, 1, Math.max(2, Math.round(cols / 2)), 0.7, 0.9)], C.shop, 2); return; }
   const sh = base, top = H - 1.0, wy = sh + 1.0, wh = top - sh - 2.6, ws = wh > 1.5 ? wins(x0 + 1.2, wy, W - 2.4, wh, rows, cols) : [];
   if (kind === 'windows') { const cw = (W - 2.4) / cols, rh = wh / rows, px = Math.min(0.2, cw * 0.38 * 0.35), py = Math.min(0.2, rh * 0.5 * 0.35);
-    add('wall', rect(W - 1.2, top - sh - 0.2, x0 + 0.6, sh + 0.2), C.wall, 1); ws.forEach((r, i) => add(`pw${i}`, [[r[0][0] - px, r[0][1] - py], [r[1][0] + px, r[1][1] - py], [r[2][0] + px, r[2][1] + py], [r[3][0] - px, r[3][1] + py]], C.glass, 2)); }
+    add('wall', rect(W - 1.2, top - sh - 0.2, x0 + 0.6, sh + 0.2), C.wall, 1); ws.forEach((r, i) => add(`pw${i}`, [[r[0][0] - px, r[0][1] - py], [r[1][0] + px, r[1][1] - py], [r[2][0] + px, r[2][1] + py], [r[3][0] - px, r[3][1] + py]], C.lit && C.wall !== saek(21) && hash01(`${i}_${W.toFixed(1)}_${C.wall}`) < 0.28 ? saek(21) : C.glass, 2)); }   // 밤에는 창 몇 개가 꺼져 있다
   else { add('glass', rect(W - 1.2, top - 0.6, x0 + 0.6, 0.6), C.glass, 1);
     if (kind === 'stack' && rows >= 3) { const nb = Math.min(rows, Math.max(3, Math.round(H / 16))), rh = wh / rows; let r0 = 0;
       for (let k = 0; k < nb; k++) { const r1 = Math.round(rows * (k + 1) / nb), ya = k === 0 ? sh + 0.2 : wy + r0 * rh + 0.22, yb = k === nb - 1 ? top : wy + r1 * rh - 0.22;
@@ -205,8 +228,8 @@ function face(add, kind, x0, W, H, rows, cols, C, front = 'grid', base = Math.mi
 function wallFront(add, g, x0, W, y0, H, cols, K) { const b = g.b, rowsOf = (h) => Math.max(1, Math.round(g.rows * h / g.H)), low = Math.min(3.0, g.H * 0.3), up = (dy, pre) => (nm, pts, c, ply) => { const sh = (R) => (Array.isArray(R[0][0]) ? R.map(sh) : R.map(([u, v]) => [u, v + dy])); add(pre + nm, dy ? sh(pts) : pts, c, ply); };
   if (!b.zones) return face(up(y0, ''), g.kind, x0, W, H, y0 || H < g.H - 0.01 ? rowsOf(H) : g.rows, cols, y0 ? Object.assign({}, g.C, { shop: null }) : g.C, b.front, y0 ? 0 : Math.min(3.0, H * 0.3));
   let a = 0; b.zones.forEach((z, i) => { const e = z.h ? z.h * K : g.H, ya = Math.max(a, y0), yb = Math.min(e, y0 + H); a = e; if (yb - ya < 3.2) return; const ground = ya === 0;
-    const w = z.wall ? saek(nearSaek(z.wall, { noMetal: true })) : g.C.wall; let gl = z.glass ? saek(nearSaek(z.glass, { noMetal: true })) : g.C.glass; if (gl === w) gl = saek(nearNot(z.glass || b.glass || '#33393c', nearSaek(w)));
-    face(up(ya, `z${i}_`), g.kind, x0, W, yb - ya, rowsOf(yb - ya), cols, { wall: w, glass: gl, shop: ground ? g.C.shop : null }, z.front || b.front, ground ? low : 0); }); }
+    const w = z.wall ? saek(nearSaek(z.wall, { noMetal: true })) : g.C.wall; let gl = z.glass && !g.C.lit ? saek(nearSaek(z.glass, { noMetal: true })) : g.C.glass; if (gl === w) gl = saek(nearNot(z.glass || b.glass || '#33393c', nearSaek(w)));
+    face(up(ya, `z${i}_`), g.kind, x0, W, yb - ya, rowsOf(yb - ya), cols, { lit: g.C.lit, wall: w, glass: gl, shop: ground ? g.C.shop : null }, z.front || b.front, ground ? low : 0); }); }
 // 간판. 벽의 바깥에서 본 왼쪽 끝이 0인 좌표로 자리를 정하고, 벽의 바깥쪽이 뒷면인 상자(pbox)에서는 좌우를 뒤집어 붙인다
 //   text가 있으면 글자를 윤곽으로 따서 오린 색종이로 붙인다. color(바탕)를 적지 않으면 벽에 글자만 붙인다. vertical이면 글자를 위에서 아래로 놓는다
 const glyphs = (S, text, size, vertical) => { const out = []; let x = 0, y = 0, w = 0, h = 0; const box = (gs) => { let a = [1e9, 1e9, -1e9, -1e9]; for (const g of gs) for (const [u, v] of g[0]) a = [Math.min(a[0], u), Math.min(a[1], v), Math.max(a[2], u), Math.max(a[3], v)]; return a; };
@@ -255,7 +278,7 @@ function hall2(LY, name, cx, zh, w, H, bays, C, level = 0, tabD = 8) { const s =
   return L; }
 const FY = 0.5, UY = 1.15;
 // 작은 종이의 실제 크기 [m, 크기 1일 때의 mm]: 나무, 사람, 눈사람, 표지판은 높이, 차와 버스는 길이
-const REAL = { tree: [7, 11], pine: [13, 21], fir: [8, 13.2], baretree: [8.5, 14], car: [4.6, 9], bus: [11, 21.5], board: [5.5, 11], person: [1.7, 6.4], snowman: [1.8, 12.4] };
+const REAL = { tree: [7, 11], pine: [13, 21], fir: [8, 13.2], baretree: [8.5, 14], car: [4.6, 9], bus: [11, 21.5], board: [5.5, 11], person: [1.7, 6.4], snowman: [1.8, 12.4], plane: [15, 30], windsock: [6.5, 13], statue: [2, 6.4], flower: [1.8, 9], lamp: [6, 16] };
 const SNOW = () => saek(19);
 // 잎이 진 나무의 윤곽: 줄기에서 갈라진 가지 9개와 가지마다 곁가지 1개. e만큼 바깥으로 넓힌 것이 흰 바탕 종이다
 const bareTree = (s, e) => { const h = 4.6 * s, w = 0.42 * s + e, P = [[w, 0], [w * 0.9, h]], A = [14, 34, 52, 70, 90, 110, 128, 146, 166], L = [5.6, 7.4, 7.0, 8.8, 8.2, 9.0, 7.2, 7.6, 5.8], hub = [0, h + 0.5 * s];
@@ -286,6 +309,23 @@ function prop(LY, name, kind, x, z, c, s = 1, snow = false, o = {}) {
     LY.stick(P, 'pole', rect(2 * r - 0.24, H - ph - 0.5, -r + 0.12, 0.35), saek(20)); LY.stick(P, 'panel', rect(pw - 2 * e, ph - 2 * e, -pw / 2 + e, H - ph + e), c || saek(9), { ply: 2 });
     if (o.text) { let T = glyphs(LY.S0, o.text, 10), k = Math.min((pw - 4 * e) / T.w, (ph - 4 * e) / T.h); T = glyphs(LY.S0, o.text, 10 * k); T.gs.forEach((g, i) => LY.stick(P, `tx${i}`, g.map((q) => q.map(([u, v]) => [u - T.w / 2, v + H - ph / 2 - T.h / 2])), saek(19), { ply: 3, noCut: true })); }
     LY.upright(P, x, z, { y: UY }); LY.foot(`${name}_ft`, x - 1.5, 3.0, z, { d: 2.2, y: FY }); return; }
+  if (kind === 'plane') { // 서 있는 비행기(왼쪽이 앞): 몸통과 꼬리날개를 오린 종이 1장에 날개 4장을 앞뒤로 눕혀 붙인다. color는 띠와 꼬리의 색
+    const q = (P) => P.map(([u, v]) => [u * s, v * s]), col = c || saek(8), ink = saek(21), e = 0.4 / s;
+    const P = LY.white(name, q([[-15, 3.9], [-13.4, 2.8], [-10.2, 2.3], [-9.7, 2.3], [-9.7, 0.2], [-8.5, 0.2], [-8.5, 2.3], [0.2, 2.3], [0.2, 0.2], [1.6, 0.2], [1.6, 2.3], [6, 2.4], [14.4, 4.7], [14.9, 5.6], [15.6, 11.2], [12.6, 11.2], [9.0, 6.3], [-9, 6.3], [-11.6, 6.0], [-13.4, 5.0]]));
+    LY.stick(P, 'stripe', q([[-13.6, 3.5], [12.6, 4.5], [13.6, 5.0], [-13.9, 4.2]]), col); LY.stick(P, 'fin', q([[10.4, 6.6], [14.3, 6.6 - e], [14.9, 10.8], [12.9, 10.8]]), col, { ply: 2 });
+    LY.stick(P, 'cab', q([[-12.7, 4.75], [-10.6, 4.75], [-10.6, 5.75], [-11.5, 5.65]]), ink, { ply: 2 }); for (let i = 0; i < 6; i++) LY.stick(P, `win${i}`, circle(0.42 * s, 12, (-8.2 + i * 2.1) * s, 5.3 * s), ink, { ply: 2 });
+    LY.stick(P, 'eng', q([[5.4, 5.0], [9.6, 5.2], [9.9, 5.8], [9.4, 6.5], [5.6, 6.6], [5.0, 5.8]]), saek(20), { ply: 3 }); for (const [i, u] of [-9.1, 0.9].entries()) LY.stick(P, `wh${i}`, circle(0.85 * s, 14, u * s, 0.95 * s), ink, { ply: 2 });
+    LY.upright(P, x, z, { y: UY - 0.3 }); LY.foot(`${name}_ft`, x + 0.9 * s - 2, 4, z, { d: 2.0, y: FY });
+    const wing = (nm, y, z0, dir, u0, u1, v1, v2, len) => { const R = q([[u0, 0], [u1, 0], [v2, dir * len], [v1, dir * len]]), W = LY.white(`${name}_${nm}`, dir > 0 ? R : R.slice().reverse()), k = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [A, B, C2, D2] = R, tip = [k(A, D2, 0.72), k(B, C2, 0.72), k(B, C2, 0.94), k(A, D2, 0.94)].map(([a, b], i) => [a + (i === 0 || i === 3 ? 0.4 : -0.4), b]);
+      LY.stick(W, 'tip', dir > 0 ? tip : tip.reverse(), col); W.set(flat(x, (UY - 0.3) + y * s, z0)); };
+    wing('wa', 2.75, z + 0.75, -1, -3.2, 3.0, 1.6, 4.0, 13); wing('wb', 2.75, z - 0.12, 1, -3.2, 3.0, 1.6, 4.0, 13); wing('ta', 8.6, z + 1.5, -1, 12.3, 14.4, 13.8, 15.0, 4.6); wing('tb', 8.6, z - 0.12, 1, 12.3, 14.4, 13.8, 15.0, 4.6); return; }
+  if (kind === 'windsock') { // 바람자루: 기둥과 빨강·하양 줄무늬 자루
+    const P = LY.white(name, [[-0.45, 0], [0.45, 0], [0.45, 10.0 * s], [9.4 * s, 9.0 * s], [9.8 * s, 10.5 * s], [0.45, 12.7 * s], [0.45, 13.2 * s], [-0.45, 13.2 * s]]); LY.stick(P, 'pole', rect(0.5, 12.6 * s, -0.25, 0.35), saek(20)); const red = c || saek(1);
+    for (const i of [0, 2, 4]) { const u = (t) => 0.8 + (9.0 * s - 0.8) * t, lo = (t) => (10.0 - 1.0 * t) * s + 0.35, hi = (t) => (12.6 - 2.2 * t) * s - 0.35, a = i / 5, b = (i + 1) / 5; LY.stick(P, `st${i}`, [[u(a), lo(a)], [u(b), lo(b)], [u(b), hi(b)], [u(a), hi(a)]], red); }
+    LY.upright(P, x, z, { y: UY }); LY.foot(`${name}_ft`, x - 1.5, 3.0, z, { d: 2.2, y: FY }); return; }
+  if (kind === 'statue') { // 동상: 사람 모양 1장에 금색 색종이(color를 적으면 그 색)
+    const o2 = (k) => mirror([[1.3 * s - k, k], [1.3 * s - k, 4.5 * s], [0.75 * s - k * 0.4, 4.9 * s], ...arcPts(0, 5.7 * s, 0.95 * s - k * 0.8, -35, 80, 6)]), P = LY.white(name, o2(0)); LY.stick(P, 'body', o2(0.32), c || saek(24), c ? {} : { metal: true });
+    LY.upright(P, x, z, { y: UY }); LY.foot(`${name}_ft`, x - 1.1, 2.2, z, { d: 1.6, y: FY }); return; }
   if (kind === 'fir') { // 전나무: 세모 3단. 눈 장면에서는 단마다 위쪽에 하양을 겹쳐 붙인다
     const T = [[2.2, 4.2, 5.9, 1.9], [5.9, 3.4, 9.2, 1.4], [9.2, 2.6, 13.2, 0.2]].map((q) => q.map((v) => v * s)), k = 0.5;
     const P = LY.white(name, mirror([[0.8, 0], [0.8, T[0][0]], ...T.flatMap(([b, w, t, wt]) => [[w, b], [wt, t]])]));
@@ -348,6 +388,11 @@ function addTower(LY, g, B, yB, cxT, zcT, K) {
 // ---------------------------------------------------------------- 컷
 export function cut(def) {
   validate(def); def = hideNamesIn(def);
+  // 때와 날씨. 찍는 명령의 --when이 장면의 when보다 먼저다. 시계는 shoot.py가 1번 읽어 주소에 적어 넘긴다(now, south)
+  const WH = (() => { const u = new URLSearchParams(location.search), m = /^(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(u.get('now') || ''), o = u.get('when'), w = o ? readWhen(o) : def.when; if (o && !w) fail(`--when에 모르는 낱말이 있습니다: ${o}. now 또는 ${[...SEASON, ...TIME, ...WEATHER].join(', ')}를 적습니다`);
+    const r = resolveWhen(w, m ? { month: +m[2], hour: +m[4] + m[5] / 60, south: u.get('south') === '1', text: `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}${u.get('south') === '1' ? ' 남반구' : ''}` } : null, def.snow); if (r && r.error) fail(r.error); return r; })();
+  const autoSky = !!(WH && !def.sky); if (WH) { WH.time = WH.time || 'day'; def = Object.assign({}, def, { snow: WH.weather === 'snow', sky: def.sky || {} }); }
+  const LIT = (b) => !!WH && (WH.time === 'night' || (WH.time === 'evening' && (!!b.label || hash01(`${b.id}ev`) < 0.6)));   // 밤에는 모든 건물, 저녁에는 이름표가 있는 건물과 나머지의 60%쯤에 불이 켜진다
   // 평면(plan)으로 받은 건물은 평면을 감싸는 네모(m)를 x0, x1, zN, zS로 붙여 둔다(카드 크기, 차례, 카메라 셈에 쓴다). 만드는 것은 평면으로 한다
   const withBox = (b) => { if (!b.plan) return b; const n = b.plan.length, P = b.plan[0][0] === b.plan[n - 1][0] && b.plan[0][1] === b.plan[n - 1][1] ? b.plan.slice(0, -1) : b.plan, [x0, zN, x1, zS] = bboxOf([P]); return Object.assign({}, b, { plan: P, x0, x1, zN, zS }); };
   // 세우지 않고 바닥에 표시하는 건물(flat)은 세우는 건물 목록(B0)에 넣지 않는다. 카드 크기에는 넣는다
@@ -378,23 +423,24 @@ export function cut(def) {
   let D = Math.ceil((Math.max(...all.map((r) => r.zS)) - Math.min(...all.map((r) => r.zN))) * K + 2 * Q.margin);
   const hs = B0.map((b) => b.h).sort((a, b) => a - b), med = hs[Math.floor(hs.length / 2)];
   // 앞면에 붙는 작은 조각의 수: 평지붕은 창(줄 × 칸), 지붕을 얹는 건물은 기둥과 창(hallFace와 같은 식)
-  const nSmall = (b) => { const wmm = (b.x1 - b.x0) * K; if ((b.roof || 'flat') === 'flat') return Math.max(1, Math.round(b.h / Q.floor)) * Math.max(1, Math.round((b.x1 - b.x0) / Q.bay)); const n = Math.max(1, Math.round(wmm / 6)); return 2 * n + 1; };
+  const rimOf = (b) => b.drum.rim || (b.drum.cap ? b.h - b.drum.cap.h : b.drum.core ? b.h * 0.85 : b.h);   // 둥근 건물의 벽 높이(m)
+  const nSmall = (b) => { if (b.drum && b.drum.fins) return 2 * b.drum.fins; const wmm = (b.x1 - b.x0) * K; if ((b.roof || 'flat') === 'flat') return Math.max(1, Math.round(b.h / Q.floor)) * Math.max(1, Math.round((b.x1 - b.x0) / Q.bay)); const n = Math.max(1, Math.round(wmm / 6)); return 2 * n + 1; };
   const ns = B0.map(nSmall).sort((a, b) => a - b), medN = ns[Math.floor(ns.length / 2)];
   // ① 만드는 법
   const touching = (b, side) => { if (b[side] !== undefined) return b[side] === 'building' || b[side] === 'row';
     return B0.some((o) => o !== b && (!ERAS || (eiOf(b) <= uiOf(o) && eiOf(o) <= uiOf(b))) && (side === 'west' ? b.x0 - o.x1 : o.x0 - b.x1) >= -0.01 && (side === 'west' ? b.x0 - o.x1 : o.x0 - b.x1) <= Q.touch && Math.min(o.zS, b.zS) - Math.max(o.zN, b.zN) >= 0.5 * Math.min(o.zS - o.zN, b.zS - b.zN)); };
   let plainN = 0, sameN = 0;
-  const G = B0.map((b, i) => { const r = mm(b), w = r.x1 - r.x0, d = r.zS - r.zN, H = b.h * K, Htop = b.tower ? Math.max(H, b.tower.h * K) : H, roof = b.roof || 'flat', tw = touching(b, 'west'), te = touching(b, 'east');
+  const G = B0.map((b, i) => { const r = mm(b), w = r.x1 - r.x0, d = r.zS - r.zN, H = (b.drum ? rimOf(b) : b.h) * K, Htop = b.tower ? Math.max(H, b.tower.h * K) : b.h * K, roof = b.roof || 'flat', tw = touching(b, 'west'), te = touching(b, 'east');
     const ei = eiOf(b), ui = uiOf(b), hasUntil = !!(ERAS && ui < ERAS.length - 1);
     if (w < Q.minSide || d < Q.minSide) fail(`건물 ${b.id}: 한 변이 ${Math.min(w, d).toFixed(1)}mm입니다(${Q.minSide}mm 미만). scale을 키우거나 그 건물을 자료에서 뺀 까닭을 note에 적습니다`);
-    const why = b.plan ? '평면(plan)으로 받은 건물이다' : b.tower ? '시계탑·탑(tower)이 있는 건물이다' : b.passage ? '통로·길·물길이 닿는다' : b.replaced || (b.gone && succ(b)) ? '없어진 뒤 그 터에 다른 건물이 선다' : b.gone || hasUntil ? '이 컷에서 없어진다' : !(tw && te) ? `옆면이 드러났다(서쪽 ${tw ? '이웃 건물' : '트임'}, 동쪽 ${te ? '이웃 건물' : '트임'})` : '';
+    const why = b.drum ? '둥근 건물(drum)이다' : b.plan ? '평면(plan)으로 받은 건물이다' : b.tower ? '시계탑·탑(tower)이 있는 건물이다' : b.passage ? '통로·길·물길이 닿는다' : b.replaced || (b.gone && succ(b)) ? '없어진 뒤 그 터에 다른 건물이 선다' : b.gone || hasUntil ? '이 컷에서 없어진다' : !(tw && te) ? `옆면이 드러났다(서쪽 ${tw ? '이웃 건물' : '트임'}, 동쪽 ${te ? '이웃 건물' : '트임'})` : '';
     const box = !!why, rows = Math.max(1, Math.round(b.h / Q.floor)), cols = Math.max(1, Math.round((b.x1 - b.x0) / Q.bay));
     if (roof === 'hall2' && box) fail(`건물 ${b.id}: 2단 기와지붕(hall2)은 양옆이 행각이나 이웃 건물에 맞닿은 문·전각의 앞모습 종이로만 만듭니다(${why}). 2단 지붕을 얹은 상자는 엔진에 아직 없습니다. 엔진에 더한 뒤에 씁니다`);
-    const kind = (B0.length > 1 && b.h >= Q.tallRatio * med) ? 'stack' : (nSmall(b) >= Q.manyWindows || (B0.length > 1 && nSmall(b) > medN)) ? 'windows' : 'press';
+    const kind = b.drum ? 'around' : (B0.length > 1 && b.h >= Q.tallRatio * med) ? 'stack' : (nSmall(b) >= Q.manyWindows || (B0.length > 1 && nSmall(b) > medN)) ? 'windows' : 'press';
     const hex = (k, alt) => b[k] || alt, pl = Q.plain[i % Q.plain.length]; if (!b.wall) plainN++;
     const nW = nearSaek(hex('wall', pl), b.wallName ? { gallae: b.wallName } : { noMetal: true }); let nG = nearSaek(hex('glass', Q.glass), { noMetal: true }); if (nG === nW) { nG = nearNot(hex('glass', Q.glass), nW); sameN++; }
     const nR = b.roofColor ? nearSaek(b.roofColor, { noMetal: true }) : null;
-    const C = { wall: saek(nW), glass: saek(nG), shop: b.shop ? saek(nearSaek(b.shop, { noMetal: true })) : null, roof: nR ? saek(nR) : null, roofBed: nR === 21 ? saek(20) : saek(21) };
+    const lit = LIT(b), C = { lit, wall: saek(nW), glass: lit ? litColor(String(b.id), saek(nW), !!b.drum) : saek(nG), shop: b.shop ? saek(nearSaek(b.shop, { noMetal: true })) : null, roof: nR ? saek(nR) : null, roofBed: nR === 21 ? saek(20) : saek(21) };
     return Object.assign(r, { b, id: String(b.id), k: `b${b.id}`, w, d, H, Htop, cx: (r.x0 + r.x1) / 2, roof, box, why: why || '양 옆면이 이웃 건물에 맞닿았다', rows, cols, kind, C, ei, ui, hasUntil,
       appears: ERAS ? true : (!change || b.after !== undefined), how: b.gone ? howOf(b.gone.how, b.gone.why, succ(b)) : null, sinks: !!b.gone && howOf(b.gone.how, b.gone.why, succ(b)) === '떼기' }); });
   // 네모 부분의 변이 이웃 부분과 일부만 맞닿으면, 맞닿은 곳과 아닌 곳의 경계에서 그 부분을 둘로 나눈다. 그러면 변마다 다 맞닿았거나 다 바깥이어서,
@@ -412,8 +458,12 @@ export function cut(def) {
   // ⑫ 평면 상자: 평면을 카드 mm로 옮겨 각도를 찾고, 그 각도로 되돌려 네모 부분들로 나눈다
   for (const g of G) { if (!g.b.plan) continue; let P = g.b.plan.map(([x, z]) => [(x - mx) * K, (z - mz) * K]); if (pArea(P) < 0) P = P.slice().reverse();
     const deg = planAngle(P), piv = P.reduce((s2, p) => [s2[0] + p[0] / P.length, s2[1] + p[1] / P.length], [0, 0]), L = P.map((p) => rotPt(p, -deg, piv));
-    g.plan = { deg, piv, parts: splitShared(decompose(L, Q.planTol, Q.planMinW).map((r, i) => Object.assign(r, { org: i }))), dataArea: Math.abs(pArea(P)) }; g.plan.decArea = g.plan.parts.reduce((s2, r) => s2 + (r.x1 - r.x0) * (r.z1 - r.z0), 0); g.why = `평면(plan)으로 받은 건물이다(돌린 각 ${deg.toFixed(1)}도)`; }
-  const geomOf = (g) => (g.plan ? unionRects(g.plan.parts).map((R) => R.map((p) => rotPt(p, g.plan.deg, g.plan.piv))) : [[[g.x0, g.zN], [g.x1, g.zN], [g.x1, g.zS], [g.x0, g.zS]]]);
+    g.plan = { deg, piv, parts: splitShared(decompose(L, Q.planTol, Q.planMinW).map((r, i) => Object.assign(r, { org: i }))), dataArea: Math.abs(pArea(P)) }; g.plan.decArea = g.plan.parts.reduce((s2, r) => s2 + (r.x1 - r.x0) * (r.z1 - r.z0), 0); g.why = `평면(plan)으로 받은 건물이다(돌린 각 ${deg.toFixed(1)}도)`;
+    // 둥근 건물: 평면의 점들을 감싸는 네모의 가운데를 원의 가운데로, 점까지의 거리의 평균을 반지름으로 삼는다. 둥글지 않은 평면이면 멈춘다
+    if (g.b.drum) { const [bx0, bz0, bx1, bz1] = bboxOf([P]), c = [(bx0 + bx1) / 2, (bz0 + bz1) / 2], ds = P.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1])), R = ds.reduce((a, v) => a + v, 0) / ds.length;
+      if (Math.max(...ds.map((v) => Math.abs(v - R))) > 0.05 * R) fail(`건물 ${g.id}: plan이 둥글지 않습니다(가운데까지의 거리가 평균과 5% 넘게 다른 점이 있습니다). drum은 둥근 평면에만 씁니다`);
+      g.drum = { c, R, Ra: R + (ERAS ? 0 : 5), ring: circle(R, 72, c[0], c[1]) }; g.plan.deg = 0; g.plan.piv = c; g.plan.parts = [{ x0: c[0] - R * 0.7, x1: c[0] + R * 0.7, z0: c[1] - R * 0.7, z1: c[1] + R * 0.7, org: 0 }]; g.plan.decArea = Math.PI * R * R; g.why = '둥근 건물(drum)이다. 평평한 종이를 둘러 벽을 세운다'; } }
+  const geomOf = (g) => (g.drum ? [g.drum.ring] : g.plan ? unionRects(g.plan.parts).map((R) => R.map((p) => rotPt(p, g.plan.deg, g.plan.piv))) : [[[g.x0, g.zN], [g.x1, g.zN], [g.x1, g.zS], [g.x0, g.zS]]]);
   // 이웃과 떼기: 평면 상자의 네모 부분의 바깥 변마다 0.5mm 간격으로 짚어 다른 건물까지의 거리를 재고, planGap(기존 네모 상자·앞모습 종이·행각·담장과는 2.65mm)보다 가까우면 그 변을 안으로 옮긴다.
   //   평면 상자 둘은 모자란 거리를 반씩 나눠 옮긴다. 한 부분은 벽 두 장이 설 1.6mm를 남기고(그 폭에서 1.6mm를 뺀 것의 반까지) 옮긴다
   // 행각·담장의 네모(mm). 처음부터 서 있으므로 평면 상자의 변 떼기, 벽 색종이, 처마, 이름표 빈 곳, 앞모습 종이가 눕는 곳을 볼 때 건물과 함께 본다
@@ -425,11 +475,11 @@ export function cut(def) {
   let movedN = 0, movedMax = 0;
   for (let pass = 0; pass < 4 && PG.length; pass++) { const snap = new Map([...G, ...RR].map((g) => [g, geomOf(g)])), bbs = new Map([...snap].map(([g, R]) => [g, bboxOf(R)])); let any = false;
     const needs = [];
-    for (const g of PG) for (const r of g.plan.parts) for (const sd of ['x0', 'x1', 'z0', 'z1']) { const [a, b] = sideOf(r, sd), len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(2, Math.ceil(len / 0.5)) + 1, nrm = sd === 'x0' ? [-1, 0] : sd === 'x1' ? [1, 0] : sd === 'z0' ? [0, -1] : [0, 1];
+    for (const g of PG.filter((q) => !q.drum)) for (const r of g.plan.parts) for (const sd of ['x0', 'x1', 'z0', 'z1']) { const [a, b] = sideOf(r, sd), len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(2, Math.ceil(len / 0.5)) + 1, nrm = sd === 'x0' ? [-1, 0] : sd === 'x1' ? [1, 0] : sd === 'z0' ? [0, -1] : [0, 1];
       const pts = []; for (let k = 0; k < n; k++) { const u = k / (n - 1), p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; if (g.plan.parts.some((o) => o !== r && inRect(o, p[0] + nrm[0] * 0.05, p[1] + nrm[1] * 0.05))) continue; pts.push(rotPt(p, g.plan.deg, g.plan.piv)); }
       if (!pts.length) continue; let need = 0;
-      for (const o of [...G, ...RR]) { if (o === g || swap(g, o)) continue; const req = o.plan ? Q.planGap : 2.65, bb = bbs.get(o); if (!pts.some(([x, z]) => x > bb[0] - req && x < bb[2] + req && z > bb[1] - req && z < bb[3] + req)) continue;
-        const half = o.plan ? 0.5 : 1; for (const [x, z] of pts) { const dd = ringsDist(snap.get(o), x, z); if (dd < req - 1e-3) need = Math.max(need, (req - dd) * half + 0.01); } }
+      for (const o of [...G, ...RR]) { if (o === g || swap(g, o)) continue; const req = o.drum ? (ERAS ? 4.2 : 2.2) : o.plan ? Q.planGap : 2.65, bb = bbs.get(o); if (!pts.some(([x, z]) => x > bb[0] - req && x < bb[2] + req && z > bb[1] - req && z < bb[3] + req)) continue;
+        const half = o.plan && !o.drum ? 0.5 : 1; for (const [x, z] of pts) { const dd = ringsDist(snap.get(o), x, z); if (dd < req - 1e-3) need = Math.max(need, (req - dd) * half + 0.01); } }
       needs.push({ g, r, sd, need }); }
     for (const q of needs) q.line = needs.filter((o) => o.g === q.g && o.sd === q.sd && Math.abs(o.r[q.sd] - q.r[q.sd]) < 0.01).reduce((m, o) => Math.max(m, o.need), 0);
     for (const q of needs) { if (q.line <= 0) continue; const { r, sd } = q, room = Math.max(0, ((sd[0] === 'x' ? r.x1 - r.x0 : r.z1 - r.z0) - 1.6) / 2), mv = Math.min(q.line, room); if (mv <= 1e-3) continue;
@@ -447,6 +497,8 @@ export function cut(def) {
       if (!did) break; }
     g.plan.roofParts = [...by.values()]; }
   for (const g of PG) { g.plan.loops = cleanLoops(unionRects(g.plan.parts), 1.0); g.plan.world = g.plan.loops.map((R) => R.map((p) => rotPt(p, g.plan.deg, g.plan.piv))); g.plan.madeArea = g.plan.parts.reduce((s2, r) => s2 + (r.x1 - r.x0) * (r.z1 - r.z0), 0); }
+  for (const g of PG) if (g.drum) { g.plan.loops = [g.drum.ring]; g.plan.world = [g.drum.ring]; g.plan.madeArea = Math.PI * g.drum.R ** 2; }
+  for (const g of PG) if (g.drum) for (const o of [...G, ...RR]) if (o !== g && !o.plan && !swap(g, o)) { const dd = Math.hypot(Math.max(o.x0 - g.drum.c[0], 0, g.drum.c[0] - o.x1), Math.max(o.zN - g.drum.c[1], 0, g.drum.c[1] - o.zS)) - g.drum.R; if (dd < 4) fail(`둥근 건물 ${g.id}와 ${o.row ? '행각·담장' : '건물'} ${o.id}의 사이가 ${dd.toFixed(1)}mm입니다. 4mm 넘게 떼거나, 맞닿은 건물이면 윤곽을 plan으로 적습니다(엔진이 둥근 벽에서 떼어 놓습니다)`); }
   const near0 = (g, x, z, h) => (g.plan ? ringsDist(g.plan.world, x, z) < h : x > g.x0 - h && x < g.x1 + h && z > g.zN - h && z < g.zS + h);
   const boxes = G.filter((g) => g.box), papers = G.filter((g) => !g.box);
   for (const p of papers) if (p.roof !== 'flat' && p.roof !== 'hall2') fail(`건물 ${p.id}: 지붕(${p.roof})을 얹는 앞모습 종이는 엔진에 아직 없습니다. 엔진에 더한 뒤에 씁니다`);
@@ -480,8 +532,8 @@ export function cut(def) {
     }
   }
   const slitsFor = (list) => {
-    const objs = [];
-    for (const g of list) {
+    const objs = [], round = list.filter((g) => g.drum).map((g) => ({ pts: circle(g.drum.R + 1.7, 72, g.drum.c[0], g.drum.c[1]), box: [g.drum.c[0] - g.drum.R - 1.7, g.drum.c[1] - g.drum.R - 1.7, g.drum.c[0] + g.drum.R + 1.7, g.drum.c[1] + g.drum.R + 1.7] }));   // 둥근 건물은 지붕만 한 둥근 구멍
+    for (const g of list) { if (g.drum) continue;
       if (!g.plan) objs.push(
         { x0: g.cx - g.w / 2 - 0.55, x1: g.cx + g.w / 2 + 0.55, z0: g.zS - 0.5, z1: g.zS + 1.1 },
         { x0: g.cx - g.w / 2 - 0.55, x1: g.cx + g.w / 2 + 0.55, z0: g.zS - g.d - 0.5, z1: g.zS - g.d + 1.1 },
@@ -493,12 +545,12 @@ export function cut(def) {
       }
     }
     for (const r of objs) { r.x0 = Math.floor(r.x0 * 2) / 2; r.x1 = Math.ceil(r.x1 * 2) / 2; r.z0 = Math.floor(r.z0 * 2) / 2; r.z1 = Math.ceil(r.z1 * 2) / 2; }
-    const rects = objs.map((r) => [r.x0, r.z0, r.x1, r.z1]);
-    if (!objs.length) return { rects, holes: [], isles: [] };
+    const rects = [...objs.map((r) => [r.x0, r.z0, r.x1, r.z1]), ...round.map((r) => r.box)];
+    if (!objs.length) return { rects, holes: round.map((r) => ({ pts: r.pts })), isles: [] };
     const u = unionRects(objs);
     const outers = u.filter((R) => pArea(R) > 0), inners = u.filter((R) => pArea(R) < 0).map((H) => H.slice().reverse());
     const inRing = (P, pt) => ringsDist([P], pt[0], pt[1]) < -1e-4;
-    const holes = outers.filter((R) => !inners.some((I) => inRing(I, R[0]))).map((R) => ({ pts: R }));
+    const holes = [...outers.filter((R) => !inners.some((I) => inRing(I, R[0]))).map((R) => ({ pts: R })), ...round.map((r) => ({ pts: r.pts }))];
     const isles = [];
     for (const I of inners) {
       const dI = inners.filter((I2) => I2 !== I && inRing(I2, I[0])).length;
@@ -513,7 +565,7 @@ export function cut(def) {
     return { rects, holes, isles };
   };
   const slitRects = ERAS ? slitsFor(boxes).rects : [];
-  const slots = ERAS ? [] : boxes.filter((g) => g.appears || g.sinks).map((g) => (g.plan ? planSlots(g) : boxSlots(g.cx, g.zS, g.w, g.d)));   // 칼집은 올라오거나 내려가는 상자에만 낸다(eras에서는 올라오거나 내려가는 시간 구간에만 그 상자들의 칼집 판을 켠다)
+  const slots = ERAS ? [] : boxes.filter((g) => g.appears || g.sinks).map((g) => (g.drum ? { holes: [{ pts: circle(g.drum.R + 1.7, 72, g.drum.c[0], g.drum.c[1]) }], isles: [] } : g.plan ? planSlots(g) : boxSlots(g.cx, g.zS, g.w, g.d)));   // 칼집은 올라오거나 내려가는 상자에만 낸다(eras에서는 올라오거나 내려가는 시간 구간에만 그 상자들의 칼집 판을 켠다)
   // ④ 나타나는 차례(카메라가 머무는 시간도 이 차례에서 셈하므로 build 밖에서 정한다)
   const need = DUR.rise + DUR.gap + DUR.color + Q.tail, t0 = 0.4, goneLen = (b) => (['타기', '떼기'].includes(howOf(b.gone.how, b.gone.why, succ(b))) ? 2.2 : 1.6);
   const ft = def.camera.from.target, near = (g) => Math.hypot(g.cx - ft[0], (g.zN + g.zS) / 2 - ft[2]);
@@ -595,7 +647,7 @@ export function cut(def) {
   const cams = PH ? phCams() : hold > 0 ? (() => { const A = def.camera.from, M = def.camera.mid, B = def.camera.to, Ah = mixCam(A, M, Q.holdMove), nh = Math.round(N * hold), rest = camPath(N - nh, Ah, M, B);
     return [...Array.from({ length: nh }, (_, n) => mixCam(A, Ah, smooth(n / Math.max(1, nh - 1)))), ...rest]; })() : camPath(N, def.camera.from, def.camera.mid, def.camera.to), elEnd = def.camera.to.el;
   // 건물 앞에 놓이는 이름표(바닥 이름표, 세우는 이름표)가 카드 남쪽 가장자리를 넘으면 카드를 세로로 늘린다.
-  for (const g of G) { if (!g.b.label) continue; const el = def.camera.to.el, roofTag = el >= Q.tagEl && g.box && g.roof === 'flat' && (g.plan ? Math.max(...g.plan.parts.map((r) => r.z1 - r.z0)) : g.d) > Q.tagSize + 4, ground = !roofTag && (el >= Q.tagEl || !g.box && g.H < Q.tagSize * 2.2), stand = !roofTag && !ground && g.box;
+  for (const g of G) { if (!g.b.label) continue; const el = def.camera.to.el, roofTag = el >= Q.tagEl && g.box && !g.drum && g.roof === 'flat' && (g.plan ? Math.max(...g.plan.parts.map((r) => r.z1 - r.z0)) : g.d) > Q.tagSize + 4, ground = !roofTag && (el >= Q.tagEl || !g.box && g.H < Q.tagSize * 2.2), stand = !roofTag && !ground && g.box;
     const reach = ground ? g.zS + (g.box ? Q.tagSize + 3 : 9.6 + Q.tagSize / 2 + 1.5) + Q.tagSize + 2 : stand ? g.zS + 9 + Q.tagSize * 1.6 + 2 : 0; if (reach + 3 > D / 2) D = Math.ceil(2 * (reach + 3));
     // 건물 가운데에 맞춰 놓는 바닥 이름표와 세우는 이름표가 카드 동서 가장자리를 넘으면 카드를 가로로 늘린다(평면 상자의 이름표는 카드 안의 빈 곳을 찾아 놓는다)
     if ((ground || stand) && !g.plan) { const half = (g.b.label.length * Q.tagSize * 0.95 + 2.4) / 2 + 3, ex = Math.max(Math.abs(g.cx - half), Math.abs(g.cx + half)); if (ex > W / 2) W = Math.ceil(2 * ex); } }
@@ -621,7 +673,9 @@ export function cut(def) {
       if (a0 >= 0) midCut.push(`${g.id}(${(a0 / FPS).toFixed(1)}～${(a1 / FPS).toFixed(1)}초)`); }
     if (midCut.length) early.push(`카메라가 mid를 지나는 동안 건물 ${midCut.join(', ')}의 꼭대기가 화면 밖입니다. camera.mid의 dist를 늘리거나 el을 높이거나 target의 y를 올립니다`); }
   // 하늘 종이의 높이: 적지 않으면 가장 높은 건물의 1.2배. 끝 카메라에서 윗변이 화면 밖이면 엔진 경고로 센다
-  const skyH = def.sky || def.snow ? (def.sky && def.sky.h ? def.sky.h * K : Math.max(...G.map((g) => g.Htop)) * 1.2) : 0;
+  let skyH = def.sky || def.snow ? (def.sky && def.sky.h ? def.sky.h * K : Math.max(...G.map((g) => g.Htop)) * 1.2) : 0;
+  if (autoSky && !PH) { const C = def.camera.to, cam = new THREE.PerspectiveCamera(C.fov, VW / VH, 10, 6000), tg = V(...C.target), a = rad(C.az), e = rad(C.el), inView = (h) => [-1, 1].every((q) => { const v = V(q * (W / 2 - 6), h, -D / 2).project(cam); return Math.abs(v.x) <= 0.99 && Math.abs(v.y) <= 0.97; });
+    cam.position.set(tg.x + C.dist * Math.sin(a) * Math.cos(e), tg.y + C.dist * Math.sin(e), tg.z + C.dist * Math.cos(a) * Math.cos(e)); cam.lookAt(tg); cam.updateMatrixWorld(true); skyH = Math.max(skyH, W * 0.24); const lo = Math.max(...G.map((g) => g.Htop)) * 0.6; while (skyH > lo && !inView(skyH)) skyH -= 1; }
   // 사진과 같은 화면에서는 하늘 종이가 화면에 보이는 하늘을 다 덮게 넓히고 높인다: 화면 테두리의 점마다 카메라에서 그은 선이 하늘 종이의 면에 닿는 곳을 셈한다
   let skyW = 0, skyT = skyH;
   if (def.sky && PH) { const C = def.camera.from, cam = new THREE.PerspectiveCamera(C.fov, VW / VH, 10, 6000), tg = V(...C.target), a = rad(C.az), e = rad(C.el), zs = -D / 2 + 1.3; if (C.rise) cam.setViewOffset(VW, VH, 0, -C.rise * VH, VW, VH);
@@ -677,9 +731,20 @@ export function cut(def) {
       if (!g.plan) { const L2 = s.side === 'south' ? g.w : g.d - 1.4; over(L2, g.H); const u = sp.w / 2 + (L2 - sp.w) * at; for (const [n, pts, c, q] of sp.out) B.add({ south: 'front', west: 'west', east: 'east' }[s.side], nm0 + n, mv(pts, (s.side === 'south' ? -g.w / 2 : 0) + u, s.y * K), c, { ply: 4 + q, noCut: q > 0 || sp.out.length > 1 }); return; }
       const cand = B.walls.map((wl) => { const n = outward(wl.a, wl.b), p = rotPt(n, g.plan.deg, [0, 0]); return { wl, d: p[0] * D3[0] + p[1] * D3[1], L: wl.x1 - wl.x0 }; }).filter((q) => q.d > 0.7).sort((a, b) => b.L - a.L)[0]; if (!cand) fail(`건물 ${g.id}: ${s.side} 쪽을 보는 벽이 없습니다`);
       over(cand.L, g.H); const u = cand.wl.x1 - sp.w / 2 - (cand.L - sp.w) * at; for (const [n, pts, c, q] of sp.out) B.add(cand.wl.face, nm0 + n, mv(mir(pts), u, s.y * K), c, { ply: 4 + q, back: true, noCut: true }); });
-    let signN = 0, hidN = 0; const roofSigns = [], vaults = [];
+    let signN = 0, hidN = 0; const roofSigns = [], vaults = [], drumCaps = [], drumFloor = [], drumN = [];
     for (const g of G) { const top = g.roof === 'flat', cF = g.C.roof || saek(20), cR = def.snow && !top && cF !== saek(19) ? snowTile(cF) : cF, cBed = g.C.roofBed || saek(21);
-      if (g.box && g.plan) { const P = g.plan, Hw = top ? g.H : g.H * rwOf(g), B = (Bx[g.k] = LY.pbox(g.k, P.loops, Hw, { rot: P.deg, pivot: P.piv }));
+      if (g.drum) { const q = g.b.drum, hexS = (h, alt) => (h ? saek(nearSaek(h, { noMetal: true })) : alt), band = q.band ? ringCurve(q.band) : () => 0, pl = q.plinth ? ringCurve(q.plinth) : () => 0;
+        const bs2 = q.base || 1, cells = Math.max(10, Math.min(44, Math.round(2 * Math.PI * g.drum.R / K / Q.bay)));
+        Bx[g.k] = drumBox(S, LY, g.k, { c: g.drum.c, R: g.drum.R, Rb: g.drum.R * bs2, H: g.H, cells, face: (add, Wd, Hd) => face(add, 'windows', -Wd / 2, Wd, Hd, Math.max(1, Math.round(rimOf(g.b) / Q.floor)), 1, g.C, g.b.front), cap: q.cap ? { kind: q.cap.kind, h: q.cap.h * K } : null, fins: q.fins, lean: q.lean || 0, cover: q.cover || [0.3, 0.66], band: (a) => band(a) * K, bandW: (q.bandW || 1.2) * K, plinth: (a) => pl(a) * K, doors: (q.doors || []).map((e) => ({ at: e.at, w: e.w, h: e.h * K })),
+          terrace: q.terrace ? q.terrace * K : q.core ? g.drum.R * 0.5 + q.core.r * K * 0.5 : 0, core: q.core ? { r: q.core.r * K, h: g.Htop - g.H } : null, metal: g.b.wallName === '금속',
+          C: { snowCap: def.snow && q.cap ? saek(19) : null, panel: g.C.wall, glass: g.C.glass, low: q.low ? hexS(q.low) : g.C.wall, lowGlass: g.C.lit ? g.C.glass : hexS(q.lowGlass, g.C.glass), plinth: (q.stones || ['#b5523b']).map((h) => hexS(h)), door: g.C.lit ? g.C.glass : g.C.shop || g.C.glass, roof: def.snow && !q.cap ? saek(19) : g.b.roofColor && g.b.wallName === '금속' ? saek(nearSaek(g.b.roofColor)) : g.C.roof || saek(20), terrace: hexS(q.terraceColor, saek(20)), core: hexS(q.core && q.core.color, saek(21)), coreRoof: def.snow ? saek(19) : hexS(q.core && q.core.roof, saek(20)) } });
+        drumN.push(`${g.id}: ${q.fins ? `기운 판 ${q.fins}개` : `창이 있는 벽 ${cells}칸`}, 벽에 붙인 색종이 ${Bx[g.k].count()}장`);
+        const others = G.filter((o) => o !== g && !swap(g, o)), ap = ERAS || (g.b.gone && succ(g.b)) ? [] : drumApron(LY, `ap_${g.k}_`, g.drum.c, g.drum.R * bs2 + 1.6, g.drum.Ra - 0.4, def.snow ? saek(19) : hexS(q.apron, saek(nearSaek(Q.walk, { noMetal: true }))), 72, (x, z) => !others.some((o) => near0(o, x, z, 1.2)));
+        // 올라오는 동안에만 구멍을 연다: 그 밖의 때에는 구멍을 메운 카드(같은 두께의 원판)를 보인다
+        if (!ERAS && (g.appears || g.sinks)) { const cap = S.piece({ name: `cap_${g.k}`, pts: circle(g.drum.R + 1.55, 72), t: S.def.BT, color: S.def.boardColor, side: S.def.boardColor }).set(flat(g.drum.c[0], -S.def.BT, g.drum.c[1])); drumCaps.push({ g, cap, ap: g.appears ? ap : [], open: [...(g.appears ? [[g.at, g.at + DUR.rise]] : []), ...(g.sinks ? [[g.b.gone.at + 0.98, g.b.gone.at + 2.22]] : [])] }); }
+        // 없어지는 둥근 건물의 터에도 바닥을 깐다. 카드 속으로 내려가는 것은 구멍이 메워진 뒤에 보인다(그 터에 다음 건물이 서면 깔지 않는다)
+        if (!ERAS && g.b.gone && !succ(g.b)) { const col = def.snow ? saek(19) : hexS(q.apron, saek(nearSaek(Q.walk, { noMetal: true }))), r0 = g.drum.R * bs2 + 1.2, fl = [[0.68, 1, 48], [0.34, 0.68, 30], [0.04, 0.34, 14]].flatMap(([a, b, k], i) => drumApron(LY, `fl${i}_${g.k}_`, g.drum.c, r0 * a + 0.2, r0 * b - 0.2, col, k)); if (g.sinks) drumFloor.push({ at: g.b.gone.at + 2.22, ps: fl }); } }
+      else if (g.box && g.plan) { const P = g.plan, Hw = top ? g.H : g.H * rwOf(g), B = (Bx[g.k] = LY.pbox(g.k, P.loops, Hw, { rot: P.deg, pivot: P.piv }));
         let slopes = 0; if (!top) planCount.roofed++;
         for (const wl of B.walls) { planCount.walls++; const { run, up } = wallRun(g, wl);
           if (top) up.forEach(([ua, ub, hb], j) => { const y0 = hb + 2.2, H2 = Hw - y0; if (H2 < 6) return; planCount.upperWalls++;
@@ -759,18 +824,18 @@ export function cut(def) {
     const slitHit = (xa, xb, za, zb, m = 0.4) => slitRects.some((r) => xb > r[0] - m && xa < r[2] + m && zb > r[1] - m && za < r[3] + m);
     // 건물 앞 바닥에 놓는 이름표가 놓일 곳(평면 상자는 뺀다). 다른 건물의 이름표를 놓을 빈 곳을 찾을 때 이곳을 피한다
     const spots = G.filter((o) => o.b.label && !o.plan && (elEnd >= Q.tagEl || !o.box && o.H < Q.tagSize * 2.2)).map((o) => { const z = o.zS + (o.box ? Q.tagSize + 3 : 9.6 + Q.tagSize / 2 + 1.5), hw = (o.b.label.length * Q.tagSize * 0.95 + 2.4) / 2, hh = (Q.tagSize + 2.4) / 2; return { g: o, r: [o.cx - hw, z - hh, o.cx + hw, z + hh] }; });
-    const propList = (def.props || []).map((p, i) => { const x = (p.x - mx) * K, z = (p.z - mz) * K, h = p.kind === 'car' ? 5.5 : 3.2; return { p, i, x, z, ei: eiOf(p), ui: uiOf(p), r: [x - h, z - h, x + h, z + h + 2.5] }; });
+    const propList = (def.props || []).map((p, i) => { const x = (p.x - mx) * K, z = (p.z - mz) * K, h = p.kind === 'plane' ? 15.6 * (p.size || 1) : p.kind === 'car' ? 5.5 : 3.2; return { p, i, x, z, ei: eiOf(p), ui: uiOf(p), r: [x - h, z - h, x + h, z + h + 2.5] }; });
     const propRFor = (ref) => (ERAS ? propList.filter((pr) => coex(ref, pr)) : propList).map((pr) => pr.r);
     const clearCoex = [];
     const lateTags = [], lateTag = (tk, r, minAt = -1, untilAt = Infinity) => { const at = Math.max(lateOf(r), minAt); if (at >= 0 || untilAt < Infinity) lateTags.push({ tk, at, untilAt }); return r; };
     for (const g of G) { const nm = g.b.label; if (!nm) continue; const tk = `t_${g.k}`;
       const big = g.plan ? g.plan.parts.slice().sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0))[0] : null, roofOK = !g.b.tower && (g.plan ? big.z1 - big.z0 > Q.tagSize + 4 : g.d > Q.tagSize + 4);
-      if (elEnd >= Q.tagEl && g.box && g.roof === 'flat' && roofOK) { if (g.plan) boxTag(S, Bx[g.k], 'top', 'tg', nm, (big.x0 + big.x1) / 2, -(big.z0 + big.z1) / 2, { size: Q.tagSize, ply: 3 }); else boxTag(S, Bx[g.k], 'top', 'tg', nm, g.w / 2, (g.d - 0.8) / 2, { size: Q.tagSize, ply: 3 }); tags.roof++; }
+      if (elEnd >= Q.tagEl && g.box && !g.drum && g.roof === 'flat' && roofOK) { if (g.plan) boxTag(S, Bx[g.k], 'top', 'tg', nm, (big.x0 + big.x1) / 2, -(big.z0 + big.z1) / 2, { size: Q.tagSize, ply: 3 }); else boxTag(S, Bx[g.k], 'top', 'tg', nm, g.w / 2, (g.d - 0.8) / 2, { size: Q.tagSize, ply: 3 }); tags.roof++; }
       else if (g.plan) { // 평면 상자의 바닥 이름표: 둘레의 변마다 그 가운데에서 바깥으로 이름표 반 깊이 + 2mm 나간 자리를 짚고(남쪽을 보는 변부터, 긴 변부터),
         //   이름표 네모(글자 수 × 글자 높이 0.95 + 2.4mm)가 모든 건물에서 1mm, 앞서 놓은 이름표에서 1mm 떨어지고 카드 안인 첫 자리에 둔다(행각·담장도 피한다). 그런 자리가 없을 때는 아래 줄대로 한다
         const tw = nm.length * Q.tagSize * 0.95 + 2.4, th = Q.tagSize + 2.4, cand = [];
         for (const R of g.plan.world.filter((R2) => pArea(R2) > 0)) for (let k = 0; k < R.length; k++) { const a = R[k], b = R[(k + 1) % R.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nv = outward(a, b); if (L < 2) continue;
-          for (const f of [0.5, 0.3, 0.7]) { const off = Math.abs(nv[0]) * tw / 2 + Math.abs(nv[1]) * th / 2 + 2; cand.push({ x: a[0] + (b[0] - a[0]) * f + nv[0] * off, z: a[1] + (b[1] - a[1]) * f + nv[1] * off, key: -nv[1] * 10 - L / 100 + Math.abs(f - 0.5) }); } }
+          for (const f of [0.5, 0.3, 0.7]) { const off = Math.abs(nv[0]) * tw / 2 + Math.abs(nv[1]) * th / 2 + 2 + (g.drum ? g.drum.Ra - g.drum.R : 0); cand.push({ x: a[0] + (b[0] - a[0]) * f + nv[0] * off, z: a[1] + (b[1] - a[1]) * f + nv[1] * off, key: -nv[1] * 10 - L / 100 + Math.abs(f - 0.5) }); } }
         cand.sort((p, q2) => p.key - q2.key);
         const fits = (c) => { const xa = c.x - tw / 2, xb = c.x + tw / 2, za = c.z - th / 2, zb = c.z + th / 2; if (xa < -W / 2 + 3 || xb > W / 2 - 3 || za < -D / 2 + 3 || zb > D / 2 - 3) return false;
           if (slitHit(xa, xb, za, zb, 0.4) || propRFor(g).some((r) => xb > r[0] && xa < r[2] && zb > r[1] && za < r[3])) return false;
@@ -828,17 +893,20 @@ export function cut(def) {
     const hitR = (xa, xb, za, zb, list, m) => list.some((r) => (Array.isArray(r) ? xb > r[0] - m && xa < r[2] + m && zb > r[1] - m && za < r[3] + m : polyHit(xa, xb, za, zb, r, m)));
     const polyOf = (g, pad) => ({ rings: g.plan.world, bb: bboxOf(g.plan.world), pad });
     let roadCells = 0;
+    // 둥근 건물 둘레의 바닥 색종이는 칸째 비우지 않고 원을 따라 오린다. 그 안쪽에는 고리(drumApron)를 깐다
+    const arcs = ERAS ? [] : G.filter((g) => g.drum).map((g) => ({ c: g.drum.c, r: g.drum.Ra + 0.4 }));
+    const gput = (name, xa, za, xb, zb, col) => { const ps = arcs.length ? rectMinusDisc(xa, za, xb, zb, arcs) : null; if (ps) return ps.map((P, k) => LY.groundPoly(`${name}_${k}`, P, col)); return [LY.ground(name, xa, za, xb, zb, col)]; };
     const fill = (x0, x1, z0, z1, ch, maxLen, color, tag, skip, m, made) => { let n = 0; const step = Math.min(ch, 3.5);
       for (let z = z0; z < z1 - 0.5; z += ch) { const zb = Math.min(z + ch, z1); let run = null, rc = color;
         for (let x = x0; x <= x1 + 0.01; x += step) { const end = x + step > x1 + 0.01, ok = !end && !hitR(x, x + step, z, zb, skip, m), long = run !== null && x - run >= maxLen;
           const c = color, turn = run !== null && ok && c !== rc;
-          if (ok && run === null) { run = x; rc = c; } if ((!ok || long || turn) && run !== null) { if (x - run > 2) { const p = LY.ground(`${tag}${n++}`, run + 0.4, z + 0.4, x - 0.4, zb - 0.4, rc); if (rc !== color) roadCells++; if (made) made.push({ p, r: [run, z, x, zb] }); } run = ok ? x : null; rc = c; } } }
+          if (ok && run === null) { run = x; rc = c; } if ((!ok || long || turn) && run !== null) { if (x - run > 2) { const ps2 = gput(`${tag}${n++}`, run + 0.4, z + 0.4, x - 0.4, zb - 0.4, rc); if (rc !== color) roadCells++; if (made) for (const p of ps2) made.push({ p, r: [run, z, x, zb] }); } run = ok ? x : null; rc = c; } } }
       return n; };
     const tabR = [...papers.map((g) => [g.x0, g.zS, g.x1, g.zS + g.tab + 0.6]), ...RW]; let zoneN = 0; const zoneP = [], tagSpans = [];
     for (const q of clearCoex) tagSpans.push({ r: q.r, t0: ERAS ? Math.max(0, q.g.at - 0.02) : 0, t1: ERAS ? goneEnd(q.g) : Infinity });
-    const PGperm = PG.filter((g) => !g.hasUntil);
+    const PGperm = PG.filter((g) => !g.hasUntil && (ERAS || !g.drum));
     const zones = Z0.map((z, i) => { const r = mm(z), ei = eiOf(z), ui = uiOf(z), hasUntil = !!(ERAS && ui < ERAS.length - 1), zRef = { ei, ui };
-      const c = saek(nearSaek(z.color || (z.kind === 'grass' ? '#3f8f4a' : z.kind === 'water' ? '#2c7fb8' : z.kind === 'road' ? '#8e8a8a' : Q.walk), z.colorName ? { gallae: z.colorName } : { noMetal: true }));
+      const c = z.kind === 'grass' && WH && WH.season ? grassColor(WH.season, def.snow) : saek(nearSaek(z.color || (z.kind === 'grass' ? '#3f8f4a' : z.kind === 'water' ? '#2c7fb8' : z.kind === 'road' ? '#8e8a8a' : Q.walk), z.colorName ? { gallae: z.colorName } : { noMetal: true }));
       const rows = Math.max(1, Math.round((r.zS - r.zN) / Q.field * 2)), ch = (r.zS - r.zN) / rows, made = [];
       const zTab = ERAS ? [...papers.filter((g) => g.ei <= ei && !g.hasUntil).map((g) => [g.x0, g.zS, g.x1, g.zS + g.tab + 0.6]), ...RW.filter((_, ri) => RR[ri].ei <= ei && !RR[ri].hasUntil)] : tabR;
       const zClear = ERAS ? clearCoex.filter((q) => q.g.ei <= ei && !q.g.hasUntil).map((q) => q.r) : clear;
@@ -850,7 +918,7 @@ export function cut(def) {
       //   띠가 끊긴다. 그 칸만 z를 0.5mm로 훑어 닿지 않는 높이 구간을 찾고, x로 이웃한 칸과 겹치는 구간(2mm 이상)끼리 이어 조각 1장으로 깐다(길이는 한 줄 높이 조각과 같이 Q.field/2까지).
       //   앞모습 종이의 붙인 부분·행각(tabR)과 이름표 자리(clear)에 닿은 칸도 같다(건물 앞 이름표가 길의 북쪽 가장자리에 걸리면 길이 그 앞에서 두 토막으로 끊겨 보였다)
       { const SKa = [...zTab, ...zClear, ...zSlits, ...zPG], step = Math.min(ch, 3.5); let sn = 0;
-        const lay = (t) => { if (t.x1 - t.x0 > 2 && t.zb - t.za >= 2) { const p = LY.ground(`z${i}_s${sn++}`, t.x0 + 0.4, t.za + 0.4, t.x1 - 0.4, t.zb - 0.4, c); made.push({ p, r: [t.x0, t.za, t.x1, t.zb] }); zoneN++; } };
+        const lay = (t) => { if (t.x1 - t.x0 > 2 && t.zb - t.za >= 2) { for (const p of gput(`z${i}_s${sn++}`, t.x0 + 0.4, t.za + 0.4, t.x1 - 0.4, t.zb - 0.4, c)) made.push({ p, r: [t.x0, t.za, t.x1, t.zb] }); zoneN++; } };
         for (let z2 = r.zN; z2 < r.zS - 0.5; z2 += ch) { const zb = Math.min(z2 + ch, r.zS); let open = [];
           for (let x = r.x0; x + step <= r.x1 + 0.01; x += step) {
             const only = hitR(x, x + step, z2, zb, SKa, 0.6), free = [];
@@ -871,7 +939,7 @@ export function cut(def) {
         if (hid(zc[0], zc[1])) { const cs = []; for (let x = r.x0 + tw / 2; x <= r.x1 - tw / 2 + 0.01; x += 2) for (let zz = r.zN + th / 2; zz <= r.zS - th / 2 + 0.01; zz += 1) cs.push([x, zz, Math.hypot(x - zc[0], (zz - zc[1]) * 3)]);
           const c2 = cs.sort((a, b) => a[2] - b[2]).find(([x, zz]) => !hitR(x - tw / 2, x + tw / 2, zz - th / 2, zz + th / 2, sk, 1) && !hid(x, zz));
           if (c2) zc = [c2[0], c2[1]]; else window.__pm.warnings.push(`구역 이름표 「${z.label}」가 끝 카메라에서 건물에 가리고, 구역 안에 가리지 않는 빈 곳이 없습니다. camera.to의 el을 높이거나 구역을 넓힙니다`); } }
-      const on = ERAS && ei > 0 ? [] : [...propList.filter((pr) => pr.ei === 0).map((pr) => [pr.x, pr.z, 7, 5]), ...(z.label ? [[zc[0], zc[1], z.label.length * Q.tagSize * 0.6 + 2, Q.tagSize + 2]] : [])];
+      const on = ERAS && ei > 0 ? [] : [...propList.filter((pr) => pr.ei === 0).map((pr) => (pr.p.kind === 'plane' ? [pr.x, pr.z, 17 * (pr.p.size || 1), 14 * (pr.p.size || 1)] : [pr.x, pr.z, 7, 5])), ...(z.label ? [[zc[0], zc[1], z.label.length * Q.tagSize * 0.6 + 2, Q.tagSize + 2]] : [])];
       const fillPs = made.filter((q) => !on.some(([x, zz, hx, hz]) => q.r[2] > x - hx && q.r[0] < x + hx && q.r[3] > zz - hz && q.r[1] < zz + hz)).map((q) => q.p);
       zoneP.push({ ps: fillPs, ei });
       if (z.label) { const tr = groundTag(S, LY, `z${i}_tg`, z.label, zc[0], zc[1], { size: Q.tagSize, y: 0.75 }); lateTag(`z${i}_tg`, tr, ERAS && ei > 0 ? eraRiseAt[ei] + 0.4 : -1, tOut(ui)); tagSpans.push({ r: tr, t0: tIn(ei), t1: tOut(ui) }); }
@@ -879,7 +947,7 @@ export function cut(def) {
     const walk = saek(nearSaek(Q.walk, { noMetal: true }));
     // 꺾은선 길. 길 중심선을 따라 폭만큼의 색종이 띠를 오려 바닥 칸 위(y 0.4)에 붙인다. 건물 터(둘레 1.5mm)와 네모 구역, 이름표 자리에 닿는 곳은 끊는다(건물 밑으로 지나가지 않게).
     //   폭이 3mm보다 좁게 옮겨지는 길도 3mm로 오린다(가위로 오릴 수 있는 폭). 처음에는 바닥 칸을 길 색으로 칠했으나 7mm 칸 때문에 건물 사이에서 조각조각 끊겨 길로 읽히지 않았다
-    const lines = LD.map((g, i) => ({ g, i, ei: eiOf(g), ui: uiOf(g), hasUntil: !!(ERAS && uiOf(g) < ERAS.length - 1), ps: [], pts: g.line.map(([x, z]) => [(x - mx) * K, (z - mz) * K]), hw: Math.max(g.width * K, 3) / 2, c: saek(nearSaek(g.color || (g.kind === 'grass' ? '#3f8f4a' : g.kind === 'water' ? '#2c7fb8' : g.kind === 'road' ? '#8e8a8a' : Q.walk), g.colorName ? { gallae: g.colorName } : { noMetal: true })), inN: 0, onN: 0, n: 0 }));   // 색은 네모 구역과 같은 갈래별 기본색
+    const lines = LD.map((g, i) => ({ g, i, ei: eiOf(g), ui: uiOf(g), hasUntil: !!(ERAS && uiOf(g) < ERAS.length - 1), ps: [], pts: g.line.map(([x, z]) => [(x - mx) * K, (z - mz) * K]), hw: Math.max(g.width * K, 3) / 2, c: g.kind === 'grass' && WH && WH.season ? grassColor(WH.season, def.snow) : saek(nearSaek(g.color || (g.kind === 'grass' ? '#3f8f4a' : g.kind === 'water' ? '#2c7fb8' : g.kind === 'road' ? '#8e8a8a' : Q.walk), g.colorName ? { gallae: g.colorName } : { noMetal: true })), inN: 0, onN: 0, n: 0 }));   // 색은 네모 구역과 같은 갈래별 기본색
     // 길 이름은 가장 긴 토막의 가운데에 놓는다. 그곳이 끝 카메라에서 건물에 가리면 긴 토막부터 차례로 가운데·3/10·7/10 지점을 짚어 가리지 않는 첫 곳에 놓고, 없으면 처음 곳에 두고 엔진 경고로 센다
     for (const l of lines) if (l.g.label) { const tw = l.g.label.length * Q.tagSize * 0.95 + 2.4, th = Q.tagSize + 2.4, segs = [];
       for (let k = 0; k < l.pts.length - 1; k++) segs.push({ k, d: Math.hypot(l.pts[k + 1][0] - l.pts[k][0], l.pts[k + 1][1] - l.pts[k][1]) });
@@ -933,7 +1001,7 @@ export function cut(def) {
       return out;
     };
     if (!ERAS) {
-      const blockR = [...G.filter((g) => !g.hasUntil && !(g.b.gone && !g.sinks)).map((g) => (g.plan ? polyOf(g, 0) : [g.x0, g.zN, g.x1, g.zS + (g.box ? 0 : 9)])), ...RW, ...zones.map((z) => [z.r.x0, z.r.zN, z.r.x1, z.r.zS])];
+      const blockR = [...G.filter((g) => !g.hasUntil && !g.drum && !(g.b.gone && !g.sinks)).map((g) => (g.plan ? polyOf(g, 0) : [g.x0, g.zN, g.x1, g.zS + (g.box ? 0 : 9)])), ...RW, ...zones.map((z) => [z.r.x0, z.r.zN, z.r.x1, z.r.zS])];
       cells = fill(-W / 2 + 3, W / 2 - 3, -D / 2 + 3, D / 2 - 3, Q.cell, Q.field, walk, 'gc', [...blockR.map((r) => (Array.isArray(r) ? [r[0] - 2.6, r[1] - 2.6, r[2] + 2.6, r[3] + 2.6] : Object.assign({}, r, { pad: 2.6 }))), ...slitRects.map((r) => [r[0] - 0.5, r[1] - 0.5, r[2] + 0.5, r[3] + 0.5]), ...flats.map((f) => Object.assign({}, f, { pad: 0.6 })), ...clear], 0);
     } else {
       const gPolys = G.map((g) => ({ t0: Math.max(0, g.at - 0.02), t1: goneEnd(g), shape: g.plan ? polyOf(g, 2.6) : [g.x0 - 2.6, g.zN - 2.6, g.x1 + 2.6, g.zS + (g.box ? 2.6 : 11.6)] }));
@@ -978,7 +1046,7 @@ export function cut(def) {
       const inCard = (x, z) => x > -W / 2 + 3.4 && x < gxE && Math.abs(z) < D / 2 - 3.4;
       // 길의 양쪽 가장자리도 카드 안이어야 한다(가운데만 보면 카드 귀퉁이를 비스듬히 지나는 넓은 길의 모서리가 카드 밖으로 나갔다)
       //   양쪽 가장자리가 건물 터에 0.8mm보다 가까워도 놓지 않는다. 가운데에서 폭의 0.7배까지만 보면 비스듬히 스치는 넓은 길의 가장자리가 올라오는 벽 밑에 깔렸다
-      const onCard = (q, hw, l) => [-1, 1].every((k) => { const x = q.x + q.nx * hw * k, z = q.z + q.nz * hw * k; return Math.abs(x) < W / 2 - 1 && Math.abs(z) < D / 2 - 1 && !G.some((g) => (ERAS ? coex(l, g) : !g.hasUntil) && near0(g, x, z, 0.8)); });
+      const onCard = (q, hw, l) => [-1, 1].every((k) => { const x = q.x + q.nx * hw * k, z = q.z + q.nz * hw * k; return Math.abs(x) < W / 2 - 1 && Math.abs(z) < D / 2 - 1 && !G.some((g) => (ERAS ? coex(l, g) : !g.hasUntil) && near0(g, x, z, g.drum ? g.drum.Ra - g.drum.R + 0.5 : 0.8)); });
       // 길 중심선을 0.5mm 간격으로 짚고(꺾이는 점에서는 두 토막의 가운데 방향), 놓을 수 있는 점이 이어지는 구간마다 다각형 1장으로 오린다. 한 장이어서 꺾이는 곳에서 겹치지 않는다.
       //   높이는 바닥 칸의 윗면(0.25mm)과 작은 종이의 받침(0.5mm) 사이인 0.27mm(색종이 두께 0.2mm). 길 위에 차나 사람을 놓아도 받침과 닿지 않는다
       for (const l of lines) {
@@ -988,7 +1056,7 @@ export function cut(def) {
             ...boardWins.filter((w) => w.t1 > tIn(l.ei) && w.t0 < tOut(l.ui)).flatMap((w) => w.rects).map((r) => [r[0] - 0.8, r[1] - 0.8, r[2] + 0.8, r[3] + 0.8]),
             ...RW.filter((_, ri) => coex(l, RR[ri])), ...zones.filter((z) => coex(l, z)).map((z) => [z.r.x0, z.r.zN, z.r.x1, z.r.zS]),
             ...clearCoex.filter((q) => coex(l, q.g)).map((q) => q.r)]
-          : [...flats.map((f) => Object.assign({}, f, { pad: 1.0 })), ...G.filter((g) => !g.hasUntil).map((g) => (g.plan ? polyOf(g, 1.5) : [g.x0 - 1.5, g.zN - 1.5, g.x1 + 1.5, g.zS + (g.box ? 1.5 : 9)])), ...slitRects.map((r) => [r[0] - 0.8, r[1] - 0.8, r[2] + 0.8, r[3] + 0.8]), ...RW, ...zones.map((z) => [z.r.x0, z.r.zN, z.r.x1, z.r.zS]), ...clear];
+          : [...flats.map((f) => Object.assign({}, f, { pad: 1.0 })), ...G.filter((g) => !g.hasUntil).map((g) => (g.drum ? polyOf(g, g.drum.Ra - g.drum.R + 0.5) : g.plan ? polyOf(g, 1.5) : [g.x0 - 1.5, g.zN - 1.5, g.x1 + 1.5, g.zS + (g.box ? 1.5 : 9)])), ...slitRects.map((r) => [r[0] - 0.8, r[1] - 0.8, r[2] + 0.8, r[3] + 0.8]), ...RW, ...zones.map((z) => [z.r.x0, z.r.zN, z.r.x1, z.r.zS]), ...clear];
         const free = (x, z, h) => inCard(x, z) && !stop.some((r) => (Array.isArray(r) ? x > r[0] - h && x < r[2] + h && z > r[1] - h && z < r[3] + h : ringsDist(r.rings, x, z) < h + r.pad)) && !drawn.some((d) => coex(l, d) && dSeg(x, z, d.a, d.b) < d.hw + h + 0.3);
         const mine = [], mineP = [], S2 = [];
         for (let k = 0; k < l.pts.length - 1; k++) { const [ax, az] = l.pts[k], [bx, bz] = l.pts[k + 1], len = Math.hypot(bx - ax, bz - az); if (len < 0.01) continue;
@@ -1006,7 +1074,7 @@ export function cut(def) {
         drawn.push(...mine); drawnP.push(...mineP); } }
     // 길마다: 카드 안을 지나는 길이 가운데 띠가 놓인 비율(건물 터, 구역, 앞서 놓은 길에 닿아 끊긴 곳은 빠진다)
     const roadEach = lines.map((l) => ({ 길: l.i, 폭_m: l.g.width, 띠: l.n, 카드_안_길이_가운데_놓인_비율: l.inN ? +(l.onN / l.inN).toFixed(2) : 0 }));
-    const propDyn = []; let tiny = 0;
+    const propDyn = [], blooms = [], flowers = []; let tiny = 0;
     // 길에 칠한 선(mark): 차선과 횡단보도. 길 띠(윗면 0.47mm)와 작은 종이의 받침(0.5mm) 사이에 얇게 놓는다. 횡단보도는 길을 가로지르는 넓은 선을 dash로 끊어 적는다. 건물 터와 카드 밖에는 놓지 않는다
     MK.forEach((m, i) => { const pts = m.line.map(([x, z]) => [(x - mx) * K, (z - mz) * K]), hw = Math.max(0.12, m.width * K / 2), [on, off] = m.dash ? m.dash.map((v) => v * K) : [Infinity, 0], c = saek(nearSaek(m.color || '#ffffff', { noMetal: true })), ps = [], ei = eiOf(m), ui = uiOf(m), me = { ei, ui };
       for (let k = 0; k + 1 < pts.length; k++) { const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L2 = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L2, uz = (bz - az) / L2;
@@ -1014,25 +1082,41 @@ export function cut(def) {
           if (R.some(([x, z]) => Math.abs(x) > W / 2 - 3 || Math.abs(z) > D / 2 - 3) || G.some((g) => coex(me, g) && [...R, md].some(([x, z]) => near0(g, x, z, 1)))) continue;
           let Q2 = R.map(([x, z]) => [x, -z]); if (pArea(Q2) < 0) Q2 = Q2.reverse(); ps.push(S.piece({ name: `mk${i}_${ps.length}`, pts: Q2, t: 0.015, color: c, back: saek(19), side: c, step: 1 }).set(flat(0, 0.478, 0))); } }
       if (ERAS && (ei > 0 || ui < ERAS.length - 1)) propDyn.push({ t0: tIn(ei), t1: tOut(ui), ps }); });
-    propList.forEach((pr) => { const { p, i, x, z } = pr, s0 = PH ? REAL[p.kind][0] * K / REAL[p.kind][1] : 1, m5 = PH ? Math.max(1.8, 5 * Math.min(1, s0 * (p.size || 1))) : 5, hit = G.find((g) => coex(pr, g) && (g.plan ? ringsDist(g.plan.world, x, z) < m5 : x > g.x0 - m5 && x < g.x1 + m5 && z > g.zN - 0.8 * m5 && z < g.zS + (g.box ? 0.8 * m5 : 10)));
+    propList.forEach((pr) => { const { p, i, x, z } = pr, s0 = PH ? REAL[p.kind][0] * K / REAL[p.kind][1] : 1, m5 = p.kind === 'plane' ? 15.5 * s0 * (p.size || 1) : PH ? Math.max(1.8, 5 * Math.min(1, s0 * (p.size || 1))) : 5, hit = G.find((g) => coex(pr, g) && (g.plan ? ringsDist(g.plan.world, x, z) < m5 : x > g.x0 - m5 && x < g.x1 + m5 && z > g.zN - 0.8 * m5 && z < g.zS + (g.box ? 0.8 * m5 : 10)));
       const fh = flats.find((f) => coex(pr, f) && ringsDist(f.rings, x, z) < 2); if (fh) fail(`작은 종이(${p.kind}, x ${p.x}, z ${p.z})가 바닥에 표시한 건물 ${fh.b.id}에 닿습니다. 그 건물 밖으로 2mm 넘게 떼어 놓습니다`);
       if (hit) fail(`작은 종이(${p.kind}, x ${p.x}, z ${p.z})가 건물 ${hit.id}에 닿습니다. 카드에서 건물 옆으로 ${m5.toFixed(1)}mm, 앞으로 ${hit.box ? (0.8 * m5).toFixed(1) : 10}mm 넘게 떼어 놓습니다`);
       // 작은 종이는 알아보게 키운 크기가 기본이다. 사진과 같은 화면에서는 카메라가 길 위에 있어 그 크기가 건물만큼 크게 보이므로 실제 크기(REAL, m)로 줄인다. size는 그 배수다
       if (PH && s0 * (p.size || 1) < 0.3) tiny++;
-      prop(LY, `pr${i}`, p.kind, x, z, p.color ? saek(nearSaek(p.color, { noMetal: true })) : null, s0 * (p.size || 1), !!def.snow, { view: p.view, text: p.text });
+      if (p.kind === 'snowman' && WH && !def.snow) return;   // 눈사람은 눈이 올 때만 세운다
+      const sz = s0 * (p.size || 1), pc = p.color ? saek(nearSaek(p.color, { noMetal: true })) : null, season = WH && WH.season, so = { UY, FY, blooms, flowers }, b0 = blooms.length, f0 = flowers.length;
+      if (p.kind === 'flower') flowerProp(S, LY, `pr${i}`, x, z, sz, season, pc, so); else if (p.kind === 'lamp') lampProp(LY, `pr${i}`, x, z, sz, !!WH && ['evening', 'night'].includes(WH.time), so);
+      else if (p.kind === 'tree' && season && season !== 'winter' && !def.snow) seasonTree(S, LY, `pr${i}`, x, z, sz, season, so);   // 잎이 지는 나무의 색은 계절이 정한다(적은 color보다 먼저다)
+      else prop(LY, `pr${i}`, p.kind === 'tree' && season === 'winter' ? 'baretree' : p.kind, x, z, p.kind === 'tree' && season === 'winter' ? null : pc, p.kind === 'tree' && season === 'winter' ? sz * 0.85 : sz, !!def.snow, { view: p.view, text: p.text });
+      if (p.kind === 'person' && WH && WH.weather === 'rain') umbrella(LY, `pr${i}`, x, z, sz, so);
+      for (const q of [...blooms.slice(b0), ...flowers.slice(f0)]) { if (ERAS && pr.ei > 0) q.t0 = tIn(pr.ei) + 0.5; if (ERAS && (pr.ei > 0 || pr.ui < ERAS.length - 1)) q.win = [tIn(pr.ei), tOut(pr.ui)]; }
+      if (p.turn && !PH) { const TM = (a, b) => new THREE.Matrix4().makeTranslation(a, 0, b), M = TM(x, z).multiply(new THREE.Matrix4().makeRotationY(rad(p.turn))).multiply(TM(-x, -z)); for (const q of S.pieces) if (q.name === `pr${i}` || q.name.startsWith(`pr${i}_`)) q.mesh.matrix.premultiply(M); }
       // 사진과 같은 화면에서는 작은 종이를 카메라 쪽으로 돌려 세운다. 가까운 종이를 비스듬히 보면 띄워 붙인 색종이가 흰 종이에서 벗어나 보인다
       if (PH) { const cx = (PH.x - mx) * K, cz = (PH.z - mz) * K, TM = (a, b) => new THREE.Matrix4().makeTranslation(a, 0, b), M = TM(x, z).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(cx - x, cz - z))).multiply(TM(-x, -z)); for (const q of S.pieces) if (q.name === `pr${i}` || q.name.startsWith(`pr${i}_`)) { if (q.name === `pr${i}_ft`) q.mesh.matrix.premultiply(TM(x, z).multiply(new THREE.Matrix4().makeScale(Math.min(1, s0), 1, Math.min(1, s0))).multiply(TM(-x, -z))); q.mesh.matrix.premultiply(M); } }
       if (ERAS && (pr.ei > 0 || pr.ui < ERAS.length - 1)) propDyn.push({ t0: tIn(pr.ei), t1: tOut(pr.ui), ps: S.pieces.filter((q) => q.name === `pr${i}` || q.name.startsWith(`pr${i}_`)) }); });
     // 하늘 종이와 내리는 눈(winter.js)
     // 사진과 같은 화면의 하늘에 건물의 그림자가 지면 먼 곳에 다른 건물이 있는 것처럼 보인다. 그래서 하늘 종이는 그림자를 받지 않게 한다
-    const n0 = S.pieces.length; if (def.sky) addSky(S, LY, { W, D, H: skyT, w: skyW || undefined, color: saek(nearSaek(def.sky.color || '#80cff0', { noMetal: true })), snow: !!def.snow });
+    const n0 = S.pieces.length; if (WH) seasonSky(S, LY, { W, D, H: skyT, w: skyW || undefined, season: WH.season, time: WH.time, weather: WH.weather }); else if (def.sky) addSky(S, LY, { W, D, H: skyT, w: skyW || undefined, color: saek(nearSaek(def.sky.color || '#80cff0', { noMetal: true })), snow: !!def.snow });
     if (PH) for (const p of S.pieces.slice(n0)) if (p.name.startsWith('sky')) p.mesh.receiveShadow = false;
-    const fall = def.snow ? makeSnowfall(S, { W, D, H: skyH, n: Math.round(W * D * Q.snowFlakes) }) : null;
+    // 떨어지는 것: 눈, 비, 봄 꽃잎, 가을 잎. 바닥에 흩어 놓는 것: 봄 작은 꽃, 가을 떨어진 잎, 비 물웅덩이
+    const falls = []; if (def.snow) falls.push(makeSnowfall(S, { W, D, H: skyH, n: Math.round(W * D * Q.snowFlakes) }));
+    if (WH && WH.weather === 'rain') falls.push(makeRain(S, { W, D, H: skyH, n: Math.min(800, Math.round(W * D * Q.rainDrops)) })); else if (WH && !def.snow && (WH.season === 'spring' || WH.season === 'autumn')) falls.push(makeDrift(S, { W, D, H: skyH, n: Math.min(220, Math.round(W * D * Q.driftLeaves)), kind: WH.season === 'spring' ? 'petal' : 'leaf' }));
+    const strewn = (() => { if (!WH) return null; const n1 = S.pieces.length, inZ = (z, x, y, r) => x > z.r.x0 - r && x < z.r.x1 + r && y > z.r.zN - r && y < z.r.zS + r;
+      const free = (x, z, r, self) => Math.abs(x) < W / 2 - 4 - r && Math.abs(z) < D / 2 - 5 - r && !G.some((g) => (g.box ? near0(g, x, z, r + 2.4 + (g.drum ? g.drum.Ra - g.drum.R : 0)) : x > g.x0 - r - 1 && x < g.x1 + r + 1 && z > g.zN - r - 1 && z < g.zS + r + 10)) && !RW.some((q) => x > q[0] - r - 9 && x < q[2] + r + 9 && z > q[1] - r - 1 && z < q[3] + r + 1)
+        && !propList.some((q) => Math.abs(x - q.x) < r + 3.2 && z > q.z - r - 1.5 && z < q.z + r + 4.6) && !tagSpans.some((q) => x > q.r[0] - r && x < q.r[2] + r && z > q.r[1] - r && z < q.r[3] + r) && !lines.some((l) => l.pts.some((a, k) => k + 1 < l.pts.length && segDist(x, z, a, l.pts[k + 1]) < l.hw + r + 0.4)) && !flats.some((f) => ringsDist(f.rings, x, z) < r + 0.6) && !zones.some((q) => q !== self && inZ(q, x, z, r + 0.3));
+      const all = zones.map((z, i) => ({ z, kind: Z0[i].kind, i, x0: Math.max(z.r.x0, -W / 2), x1: Math.min(z.r.x1, W / 2), z0: Math.max(z.r.zN, -D / 2), z1: Math.min(z.r.zS, D / 2) })).filter((q) => !(q.z.ei > 0 || q.z.hasUntil)); all.push({ z: null, kind: 'walk', i: 'w', x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2 });
+      let n = {}; for (const q of all) { const m = scatter(S, { zones: [q], season: WH.season, weather: WH.weather, free: (x, z, r) => free(x, z, r, q.z), blooms }); for (const k of Object.keys(m)) n[k] = (n[k] || 0) + m[k]; } return { n, ps: S.pieces.slice(n1).filter((p) => !/^sc_flower/.test(p.name)) }; })();
     if (tiny) window.__pm.warnings.push(`작은 종이 ${tiny}개가 2mm보다 작아 알아보기 어렵습니다. 사진과 같은 화면에서는 scale을 키웁니다`);
     // ④ 나타나는 차례. 바뀌는 컷이 아니면 모든 건물이 나타난다. 바뀌는 컷이면 그 터에 서는 건물(after)만 앞 건물이 없어진 뒤에 나타나고, 나머지는 처음부터 서 있다
     for (const g of G) (g.box ? Bx[g.k].place() : Px[g.k].set(90));
     // ⑥ 건물이 나타나는 컷에서는 바닥 구역의 색종이가 조각으로 채우기로 놓인다(구역마다 0.15초씩 늦게 시작). 바뀌는 컷에서는 바닥도 처음부터 있다
     if (!change) zoneP.forEach((zp, i) => A.fill(zp.ps, { at: ERAS && zp.ei > 0 ? eraRiseAt[zp.ei] + 0.1 : 0.1 + 0.15 * i, span: Q.fillSpan * Q.pace }));
+    if (strewn && !change && strewn.ps.length) A.fill(strewn.ps, { at: 0.1 + (0.15 * zoneP.length + Q.fillSpan) * Q.pace, span: 0.9 * Q.pace });   // 떨어진 잎과 물웅덩이는 바닥이 다 깔린 뒤에 놓인다
+    for (const d of drumCaps) if (d.ap.length) A.fill(d.ap, { at: d.g.at + DUR.rise + 0.1, span: 0.9 * Q.pace });   // 둥근 건물이 다 올라와 구멍이 메워진 뒤에 둘레 고리가 놓인다
     if (ERAS) {
       for (const f of flats) if (f.ei > 0 && f.ps.length) A.fill(f.ps, { at: eraRiseAt[f.ei], span: 0.8 * Q.pace });
       for (const l of lines) if (l.ei > 0 && l.ps.length) A.fill(l.ps.map((q) => q.p), { at: eraRiseAt[l.ei], span: 0.7 * Q.pace });
@@ -1040,7 +1124,7 @@ export function cut(def) {
     // 같은 높이 갈래 안에서는 처음 카메라(from)가 보는 곳에 가까운 건물부터 올라와 색이 붙는다.
     //   차례(g.at)는 cut 앞부분에서 정했다(카메라가 머무는 시간을 같은 차례에서 셈한다)
     ps.forEach((g) => A.paper(Px[g.k], g.k, { at: g.at, motion: g.kind, hide: !!ERAS }));
-    bs.forEach((g) => A.box(Bx[g.k], { at: g.at, motion: g.kind, hide: !!ERAS || !!PH }));   // 사진과 같은 화면은 낮은 곳에서 봐, 올라오기 전에 카드 위에 얹혀 있는 지붕이 보인다. 그때까지 감춘다
+    bs.forEach((g) => A.box(Bx[g.k], { at: g.at, motion: g.kind, hide: !!ERAS || !!PH || !!g.drum }));   // 사진과 같은 화면은 낮은 곳에서 봐, 올라오기 전에 카드 위에 얹혀 있는 지붕이 보인다. 그때까지 감춘다
     for (const g of G.filter((x) => change && x.b.after !== undefined)) { if (g.box) A.box(Bx[g.k], { at: g.at, motion: g.kind, hide: true }); else A.paper(Px[g.k], g.k, { at: g.at, motion: g.kind, hide: true }); }
     A.capture();
     // 색이 다 붙는 때가 컷 끝을 넘으면 마지막 프레임에 덜 붙은 조각이 남는다. 엔진 경고로 센다
@@ -1053,6 +1137,8 @@ export function cut(def) {
     const laid = G.filter((g) => tagOf[g.k] && tagOf[g.k].kind === 'ground').map((g) => ({ at: Math.max(tagT(g), tagOf[g.k].late ?? -1), untilAt: Infinity, ps: tagPieces(g).map((p) => ({ p, base: p.mesh.matrix.clone() })) }));
     for (const L of lateTags) laid.push({ at: L.at, untilAt: L.untilAt ?? Infinity, ps: S.pieces.filter((p) => p.name === L.tk || p.name.startsWith(L.tk + '_')).map((p) => ({ p, base: p.mesh.matrix.clone() })) });
     const lift = (y) => new S.THREE.Matrix4().makeTranslation(0, y, 0);
+    // 꽃은 첫 건물에 색이 붙기 시작할 때부터 카메라에 가까운 것부터 차례로 핀다. 컷이 끝나기 전에 다 피게 간격을 줄인다
+    const bloom = (() => { if (!blooms.length && !flowers.length) return null; const f = [...ps, ...bs][0], t0b = change || !f ? 0.6 : f.at + (f.box ? DUR.rise : DUR.stand) + 0.4, mk = (span) => makeBlooms(blooms, flowers, { t0: t0b, span, pace: Q.pace, from: [ft[0], ft[2]] }); let b = mk(1.6 * Q.pace); if (b.end > def.seconds - 0.3) b = mk(Math.max(0, 1.6 * Q.pace - (b.end - def.seconds + 0.3))); if (b.end > def.seconds) window.__pm.warnings.push(`꽃이 다 피는 때(${b.end.toFixed(1)}초)가 컷 길이(${def.seconds}초)를 넘습니다. seconds를 늘립니다`); return b; })();
     // ⑦ 없어지는 건물: 방식은 howOf가 정한다(장면 파일이 고른 것이 먼저다). 고르지 않으면 불탄 건물은 타서 없어지기. 그 터에 다음 건물이 서면 모양과 색 그대로 카드 속으로 내려가기(칼집은 다음 건물이 쓰므로 내지 않는다). 그 밖은 붙인 색종이 떼기 → 칼집으로 내려보내기. 없어지는 건물은 ①에서 모두 접은 상자가 된다
     // 없어지는 건물은 처음부터 서 있는 건물이다(나타나는 움직임이 없다. eras에서는 앞 시기에 나타난 뒤 다음 시기 시작에 없어진다). 프레임마다 그 시각의 모습으로 다시 놓는다(어느 프레임을 먼저 찍어도 같은 그림이 되게)
     // 없어지는 건물의 이름표(바닥, 세우는 것)도 함께 없어진다(참고 문서 「화면 규칙」의 「이름표」).
@@ -1077,13 +1163,13 @@ export function cut(def) {
       if (r.how === '타기') { const Bn = LY.burn(F.pieces, {}); return { r, at, how: '타서 없어지기', pre: () => Bn.set(0), set: (t) => Bn.set(smooth(seg(t, at, at + 2.2))) }; }
       return r.how === '흩어지기' ? { r, at, how: '흩어져 없어지기', pre: () => F.rest(), set: (t) => F.scatter(smooth(seg(t, at, at + 1.6))) } : { r, at, how: '모양과 색 그대로 카드 속으로 내려가기', pre: () => F.rest(), set: (t) => F.sink(smooth(seg(t, at, at + 1.5))) }; });
     const st = A.stats(), count = (k) => G.filter((g) => g.kind === k).length;
-    Object.assign(mod.notes, Object.assign(ERAS ? { 시기: eraSchedule } : {}, { 바닥에_표시한_건물: flats.map((f) => `${f.b.id}: 띠 ${f.n}장`), 건물: G.length, 나타나는_건물: G.filter((g) => g.appears).length, 처음부터_서_있는_건물: G.filter((g) => !g.appears).length, 행각과_담장: R0.length, 접은_상자: boxes.length, 앞모습_종이: papers.length, 색종이가_붙는_시각을_정한_건물: st.colored, 붙는_조각: st.acts, 조각으로_채우는_바닥_색종이: st.fills, 붙이는_동작: { '놓였다가 눌려 붙기': count('press'), '창 조각 덧붙이기': count('windows'), '아래부터 쌓아 붙이기': count('stack') },
-      평면_건물: { 수: PG.length, 돌린_건물: PG.filter((g) => g.plan.deg !== 0).length, 네모_부분이_둘_이상인_건물: PG.filter((g) => g.plan.parts.length > 1).length, 네모_부분: PG.reduce((s2, g) => s2 + g.plan.parts.length, 0),
+    Object.assign(mod.notes, Object.assign(ERAS ? { 시기: eraSchedule } : {}, { 바닥에_표시한_건물: flats.map((f) => `${f.b.id}: 띠 ${f.n}장`), 건물: G.length, 나타나는_건물: G.filter((g) => g.appears).length, 처음부터_서_있는_건물: G.filter((g) => !g.appears).length, 행각과_담장: R0.length, 접은_상자: boxes.length, 앞모습_종이: papers.length, 색종이가_붙는_시각을_정한_건물: st.colored, 붙는_조각: st.acts, 조각으로_채우는_바닥_색종이: st.fills, 붙이는_동작: { '놓였다가 눌려 붙기': count('press'), '창 조각 덧붙이기': count('windows'), '아래부터 쌓아 붙이기': count('stack'), ...(count('around') ? { '둘레를 따라 붙이기': count('around') } : {}) },
+      둥근_건물: drumN, 평면_건물: { 수: PG.length, 돌린_건물: PG.filter((g) => g.plan.deg !== 0).length, 네모_부분이_둘_이상인_건물: PG.filter((g) => g.plan.parts.length > 1).length, 네모_부분: PG.reduce((s2, g) => s2 + g.plan.parts.length, 0),
         만든_면적이_평면_면적의_90퍼센트보다_작은_건물: PG.filter((g) => g.plan.madeArea < 0.9 * g.plan.dataArea).map((g) => `${g.id}: ${(g.plan.madeArea / g.plan.dataArea).toFixed(2)}`), 이웃과_떼느라_옮긴_변: movedN, 가장_많이_옮긴_거리_mm: +movedMax.toFixed(2),
         벽: planCount.walls, 이웃보다_높아_위쪽에만_붙인_벽: planCount.upperWalls, 색종이를_붙이지_않은_벽: planCount.bareWalls, 지붕을_얹는_건물: planCount.roofed, 비탈_대신_평평한_색종이로_덮은_지붕_부분: planCount.flatStrips, 비탈이_하나도_없는_지붕_건물: planCount.roofedNoSlope,
         자료_area의_85퍼센트보다_작은_건물: PG.filter((g) => g.b.area && g.plan.madeArea / (K * K) < 0.85 * g.b.area).map((g) => `${g.id}: 만든 ${(g.plan.madeArea / (K * K)).toFixed(0)}㎡(네모로 나눈 직후 ${(g.plan.decArea / (K * K)).toFixed(0)}㎡), 평면 ${(g.plan.dataArea / (K * K)).toFixed(0)}㎡, area ${g.b.area}㎡`) },
-      이름표: tags, 색을_자료에서_받지_못한_건물: plainN, 벽과_창이_같은_번호여서_창_번호를_바꾼_건물: sameN, 바닥_칸: cells + zoneN, 간판: signN, 이름을_가린_간판: hidN, 하늘_종이: def.sky ? `높이 ${skyT.toFixed(0)}mm` : '', 화면: PH ? `사진과 같은 화면${phWide ? ' → 카드 전체 화면' : ''}` : '', 내리는_눈: fall ? fall.n : 0, 자료에서_빼고_그리지_않은_건물: (def.left_out || []).map((o) => `${o.id}: ${o.why}`), 자료_바닥_면적의_85퍼센트보다_작게_놓인_건물: G.filter((g) => g.b.area && (g.plan ? g.plan.madeArea / (K * K) : (g.b.x1 - g.b.x0) * (g.b.zS - g.b.zN)) < 0.85 * g.b.area).length + flats.filter((f) => f.b.area && Math.abs(pArea(f.rings[0])) / (K * K) < 0.85 * f.b.area).length, 길: { 길마다: roadEach, 그린_길: LD.length, 폭이_좁아_거른_길: L0.length - LD.length, 기준_폭_m: Q.roadMin, 길_띠: roadCells }, 없어지는_건물: [...gone.map((x) => `${x.g.id}: ${x.how}`), ...rowGone.map((x) => `행각·담장 ${x.r.id}: ${x.how}`)], 색종이가_붙는_구간: A.span(), 색이_다_붙는_초: +A.end().toFixed(2), 색이_다_붙는_프레임: Math.min(N - 1, Math.ceil((+A.end().toFixed(2)) * FPS) + 1),
-      표: G.map((g) => [g.id, g.b.name || '', g.box ? '접은 상자' : '앞모습 종이', g.why, g.roof, { press: '놓였다가 눌려 붙기', windows: '창 조각 덧붙이기', stack: '아래부터 쌓아 붙이기' }[g.kind]]) }));
+      이름표: tags, 색을_자료에서_받지_못한_건물: plainN, 벽과_창이_같은_번호여서_창_번호를_바꾼_건물: sameN, 바닥_칸: cells + zoneN, 간판: signN, 이름을_가린_간판: hidN, 하늘_종이: def.sky ? `높이 ${skyT.toFixed(0)}mm` : '', 화면: PH ? `사진과 같은 화면${phWide ? ' → 카드 전체 화면' : ''}` : '', 내리는_눈: def.snow ? falls[0].n : 0, 때: WH ? { 정한_것: whenText(WH), 시계: WH.clock || '', 떨어지는_종이: falls.reduce((a, f) => a + f.n, 0), 바닥에_흩은_종이: strewn ? strewn.n : {}, 피는_꽃: bloom ? bloom.n : 0, 꽃이_다_피는_초: bloom ? +bloom.end.toFixed(2) : 0, 불이_켜진_건물: G.filter((g) => g.C.lit).length } : null, 자료에서_빼고_그리지_않은_건물: (def.left_out || []).map((o) => `${o.id}: ${o.why}`), 자료_바닥_면적의_85퍼센트보다_작게_놓인_건물: G.filter((g) => g.b.area && (g.plan ? g.plan.madeArea / (K * K) : (g.b.x1 - g.b.x0) * (g.b.zS - g.b.zN)) < 0.85 * g.b.area).length + flats.filter((f) => f.b.area && Math.abs(pArea(f.rings[0])) / (K * K) < 0.85 * f.b.area).length, 길: { 길마다: roadEach, 그린_길: LD.length, 폭이_좁아_거른_길: L0.length - LD.length, 기준_폭_m: Q.roadMin, 길_띠: roadCells }, 없어지는_건물: [...gone.map((x) => `${x.g.id}: ${x.how}`), ...rowGone.map((x) => `행각·담장 ${x.r.id}: ${x.how}`)], 색종이가_붙는_구간: A.span(), 색이_다_붙는_초: +A.end().toFixed(2), 색이_다_붙는_프레임: Math.min(N - 1, Math.ceil((+A.end().toFixed(2)) * FPS) + 1),
+      표: G.map((g) => [g.id, g.b.name || '', g.box ? '접은 상자' : '앞모습 종이', g.why, g.roof, { press: '놓였다가 눌려 붙기', windows: '창 조각 덧붙이기', stack: '아래부터 쌓아 붙이기', around: '둘레를 따라 붙이기' }[g.kind]]) }));
     const goneK = new Set(gone.map((x) => x.g.k));
     return (t) => {
       let aw = null;
@@ -1095,6 +1181,8 @@ export function cut(def) {
         for (const x of rowGone) if (t <= x.at) x.pre();
       }
       const on = A.update(t);
+      for (const d of drumCaps) { const h = d.open.some(([a, b]) => t >= a && t < b); d.cap.mesh.visible = !h; d.cap.nocheck = h; }
+      for (const d of drumFloor) for (const p of d.ps) { p.mesh.visible = t >= d.at; p.nocheck = t < d.at; }
       // 옥상 간판은 건물이 반쯤 올라온 뒤 지붕에서 솟는다. 건물과 함께 두면 건물이 칼집 속에 있는 동안 간판만 카드 위에 서 있다
       // 둥근 지붕은 높이가 커서, 다른 지붕처럼 카드 위에 얹힌 채 시작하면 지붕이 먼저 나타난다. 카드 밑에서 올라와 벽과 이어지게 한다
       for (const r of vaults) { const b = r.g.at + 0.7 * DUR.rise; if (t < r.g.at || t >= b) continue; const u = smooth(seg(t, r.g.at, b)); for (const p of r.ps) { p.nocheck = true; p.mesh.matrix.premultiply(new THREE.Matrix4().makeTranslation(0, -(1 - u) * r.h, 0)); } }
@@ -1117,7 +1205,8 @@ export function cut(def) {
         const u = seg(t, L.at, L.at + 0.3); for (const q of L.ps) { q.p.mesh.visible = u > 0; q.p.nocheck = u < 1; q.p.mesh.matrix.copy(u > 0 && u < 1 ? lift(4 * (1 - smooth(u))).multiply(q.base) : q.base); } }
       for (const x of gone) if (!ERAS || t > x.at) x.set(t);
       for (const x of rowGone) if (t > x.at) x.set(t);
-      if (fall) fall.update(t);
+      if (bloom) bloom.update(t);
+      for (const f of falls) f.update(t);
       return { appear: on }; };
   };
   return mod;
